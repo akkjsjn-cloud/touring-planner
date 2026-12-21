@@ -83,39 +83,42 @@ function guessCategory(tags, keys) {
 
 // ----- 地図への表示 -----
 
-function emojiIcon(emoji, extraClass = '') {
-  return L.divIcon({ className: `emoji-icon ${extraClass}`, html: emoji, iconSize: [28, 28], iconAnchor: [14, 14] });
+// ポップアップの中の「スポットに追加」ボタンを使えるようにする
+function bindAddPoiButtons(el) {
+  el.querySelectorAll('[data-add-poi]').forEach((b) => {
+    b.addEventListener('click', () => addPoiAsSpot(Number(b.dataset.addPoi), b));
+  });
 }
 
 function showPoiResults(results) {
   lastPoiResults = results;
   if (!poiLayer) return;
-  poiLayer.clearLayers();
+  poiLayer.clear();
   results.forEach((p, i) => {
     const cat = POI_CATEGORIES[p.category] || POI_CATEGORIES.sight;
-    L.marker([p.lat, p.lng], { icon: emojiIcon(cat.icon) })
-      .bindPopup(`<b>${escapeHtml(p.name)}</b><br><small>${cat.label}</small><br>
-        <button type="button" class="small" data-add-poi="${i}">スポットに追加</button>`)
-      .addTo(poiLayer);
+    MV.emoji(poiLayer, [p.lat, p.lng], cat.icon,
+      `<b>${escapeHtml(p.name)}</b><br><small>${cat.label}</small><br>
+        <button type="button" class="small" data-add-poi="${i}">スポットに追加</button>`,
+      bindAddPoiButtons);
   });
 }
 
 // 地図の表示範囲に合わせた検索の半径
 function searchRadius() {
-  const z = map.getZoom();
+  const z = MV.getZoom();
   if (z >= 14) return 3000;
   if (z >= 12) return 8000;
   return 15000;
 }
 
 async function runPoiSearch(categoryKey) {
-  if (!map) return;
+  if (!MV.ready) return;
   document.getElementById('poi-menu').hidden = true;
-  const c = map.getCenter();
+  const [lat, lng] = MV.getCenter();
   const cat = POI_CATEGORIES[categoryKey];
   setStatus(`${cat.label}を検索中…`);
   try {
-    const results = await searchPoi([categoryKey], c.lat, c.lng, searchRadius());
+    const results = await searchPoi([categoryKey], lat, lng, searchRadius());
     showPoiResults(results);
     setStatus(results.length
       ? `${cat.label}が${results.length}件見つかりました。アイコンをタップすると詳細が出ます。`
@@ -127,7 +130,7 @@ async function runPoiSearch(categoryKey) {
 
 // 日程の「この日の泊まる場所を探す」
 async function findStayForDay(i) {
-  if (!map) return;
+  if (!MV.ready) return;
   const day = state.days[i];
   if (!day.points || !day.points.length) {
     toast('先に地図で距離を計算してください');
@@ -135,7 +138,7 @@ async function findStayForDay(i) {
   }
   const goal = day.points[day.points.length - 1].pos;
   location.hash = '#map';
-  map.setView(goal, 12);
+  MV.setView(goal, 12);
   const keys = state.settings.vehicleType === '車' ? ['camp', 'netcafe', 'michinoeki'] : ['camp', 'netcafe'];
   setStatus(`${i + 1}日目のゴール付近で泊まる場所を検索中…`);
   try {
@@ -170,12 +173,11 @@ function addSpot(spot) {
 
 function drawSpots() {
   if (!spotLayer) return;
-  spotLayer.clearLayers();
+  spotLayer.clear();
   state.spots.forEach((s) => {
-    L.marker([s.lat, s.lng], { icon: emojiIcon(s.must ? '⭐' : '📌') })
-      .bindPopup(`<b>${escapeHtml(s.name)}</b>${s.category ? `<br><small>${escapeHtml(s.category)}</small>` : ''}
-        ${s.memo ? `<br>${escapeHtml(s.memo)}` : ''}<br><small>行きたさ ${'★'.repeat(s.priority)}</small>`)
-      .addTo(spotLayer);
+    MV.emoji(spotLayer, [s.lat, s.lng], s.must ? '⭐' : '📌',
+      `<b>${escapeHtml(s.name)}</b>${s.category ? `<br><small>${escapeHtml(s.category)}</small>` : ''}
+        ${s.memo ? `<br>${escapeHtml(s.memo)}` : ''}<br><small>行きたさ ${'★'.repeat(s.priority)}</small>`);
   });
 }
 
@@ -221,7 +223,7 @@ function handleSpotClick(e) {
   if (spotMap) {
     const s = state.spots.find((x) => x.id === spotMap);
     location.hash = '#map';
-    setTimeout(() => map.setView([s.lat, s.lng], 14), 50);
+    setTimeout(() => MV.setView([s.lat, s.lng], 14), 50);
   }
   if (spotRemove) {
     if (!confirm('このスポットを削除しますか？')) return;
@@ -246,8 +248,7 @@ async function addSpotByName() {
       return;
     }
     // 地図の中心にいちばん近い候補を選ぶ
-    const c = map ? map.getCenter() : null;
-    const best = pickNearest(candidates, c ? [c.lat, c.lng] : null);
+    const best = pickNearest(candidates, MV.ready ? MV.getCenter() : null);
     addSpot({ name, lat: best.lat, lng: best.lng });
     input.value = '';
     toast(`「${name}」を追加しました（${best.label.split(',').slice(0, 3).join(',')}）`);
@@ -265,7 +266,7 @@ function toggleAddSpotMode() {
   setStatus(addSpotMode ? '追加したい場所を地図でタップしてください。' : '');
 }
 
-function onMapClickForSpot(e) {
+function onMapClickForSpot(lat, lng) {
   if (!addSpotMode) return;
   const name = prompt('スポットの名前を入力してください');
   addSpotMode = false;
@@ -274,7 +275,7 @@ function onMapClickForSpot(e) {
     setStatus('');
     return;
   }
-  addSpot({ name: name.trim(), lat: e.latlng.lat, lng: e.latlng.lng });
+  addSpot({ name: name.trim(), lat, lng });
   setStatus(`「${name}」をスポットに追加しました。`);
 }
 
@@ -340,10 +341,9 @@ async function importKml(file) {
 
 function drawLines() {
   if (!lineLayer) return;
-  lineLayer.clearLayers();
+  lineLayer.clear();
   state.lines.forEach((l) => {
-    L.polyline(l.coords, { color: '#6b7280', weight: 3, opacity: 0.7, dashArray: '2 6' })
-      .bindPopup(escapeHtml(l.name)).addTo(lineLayer);
+    MV.line(lineLayer, l.coords, { color: '#6b7280', weight: 3, opacity: 0.7, dash: true, popup: escapeHtml(l.name) });
   });
 }
 
@@ -497,20 +497,13 @@ function initPoi() {
   menu.addEventListener('click', (e) => {
     if (e.target.dataset.poi) runPoiSearch(e.target.dataset.poi);
     if (e.target.dataset.poiClear) {
-      if (poiLayer) poiLayer.clearLayers();
+      if (poiLayer) poiLayer.clear();
       menu.hidden = true;
     }
   });
 
-  // 地図のポップアップの中のボタン
-  if (map) {
-    map.on('popupopen', (ev) => {
-      ev.popup.getElement().querySelectorAll('[data-add-poi]').forEach((b) => {
-        b.addEventListener('click', () => addPoiAsSpot(Number(b.dataset.addPoi), b));
-      });
-    });
-    map.on('click', onMapClickForSpot);
-  }
+  // 地図をタップしてスポットを追加
+  if (MV.ready) MV.onClick(onMapClickForSpot);
 
   document.getElementById('btn-add-spot').addEventListener('click', toggleAddSpotMode);
   document.getElementById('spot-add').addEventListener('click', addSpotByName);

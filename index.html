@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ツーリングプランナー</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=20261222a">
+  <link rel="stylesheet" href="style.css?v=20261222b">
 </head>
 <body>
   <header class="topbar">
@@ -176,7 +176,24 @@
       </div>
 
       <div class="card">
-        <h3>ルート計算</h3>
+        <h3>地図の種類</h3>
+        <p id="map-provider" class="note"></p>
+        <label class="check"><input id="google-use" type="checkbox"> Googleマップを使う</label>
+        <label>Google Maps Platform APIキー
+          <input id="google-key" type="password" autocomplete="off">
+        </label>
+        <label>マップID（任意。空欄ならテスト用のIDを使います）
+          <input id="google-map-id" type="text" autocomplete="off">
+        </label>
+        <div class="buttons"><button id="google-save" type="button">保存して地図を切り替える</button></div>
+        <p class="note">Googleマップを使うと、地図・地名の検索・ルートの計算がGoogleになります。
+          Google Cloudで「Maps JavaScript API」「Geocoding API」「Routes API」を有効にしたキーが必要です。
+          キーはこの端末だけに保存され、GitHubには上がりません。
+          日本ではGoogleの二輪車ルートに対応していないため、車のルートで計算します。</p>
+      </div>
+
+      <div class="card">
+        <h3>ルート計算（OpenStreetMapのとき）</h3>
         <label>OpenRouteService APIキー（任意）
           <input id="ors-key" type="password" autocomplete="off">
         </label>
@@ -238,14 +255,15 @@
   <div id="photo-viewer" class="photo-viewer" hidden><img id="photo-viewer-img" alt="写真"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="db.js?v=20261222a"></script>
-  <script src="app.js?v=20261222a"></script>
-  <script src="map.js?v=20261222a"></script>
-  <script src="expenses.js?v=20261222a"></script>
-  <script src="poi.js?v=20261222a"></script>
-  <script src="planner.js?v=20261222a"></script>
-  <script src="tracking.js?v=20261222a"></script>
-  <script src="missions.js?v=20261222a"></script>
-  <script src="main.js?v=20261222a"></script>
+  <script src="db.js?v=20261222b"></script>
+  <script src="app.js?v=20261222b"></script>
+  <script src="mapview.js?v=20261222b"></script>
+  <script src="map.js?v=20261222b"></script>
+  <script src="expenses.js?v=20261222b"></script>
+  <script src="poi.js?v=20261222b"></script>
+  <script src="planner.js?v=20261222b"></script>
+  <script src="tracking.js?v=20261222b"></script>
+  <script src="missions.js?v=20261222b"></script>
+  <script src="main.js?v=20261222b"></script>
 </body>
 </html>

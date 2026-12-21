@@ -297,8 +297,27 @@ button.link { background: none; color: #2563eb; padding: 2px 4px; font-weight: b
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
 }
 
+/* 日程のルートの経由地 */
+.route-dot {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid #2563eb;
+  background: #fff;
+}
+
+/* Googleマップのマーカーは下端が位置になるので、中心が位置になるようにずらす */
+.gm-marker { transform: translateY(50%); display: flex; align-items: center; justify-content: center; }
+.gm-marker.emoji-icon { font-size: 22px; }
+.gm-popup { font-size: 0.9rem; max-width: 240px; }
+
+/* ナビアプリで開くリンク */
+.nav-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 0.85rem; }
+.nav-links a { color: #2563eb; font-weight: bold; text-decoration: none; }
+
 /* 現在地（バイク／車）のアイコン */
-.vehicle-icon { position: relative; }
+.vehicle-icon { position: relative; width: 44px; height: 44px; }
 .vehicle-icon .heading { position: absolute; inset: 0; }
 .vehicle-icon .arrow {
   position: absolute;

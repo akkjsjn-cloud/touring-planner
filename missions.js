@@ -376,23 +376,21 @@ function renderMissions() {
 
 function drawMissions() {
   if (!missionLayer) return;
-  missionLayer.clearLayers();
+  missionLayer.clear();
   state.missions.forEach((m) => {
     m.targets.forEach((t) => {
       if (t.lat == null) return;
-      L.marker([t.lat, t.lng], { icon: emojiIcon(t.done ? '✅' : '🎯', 'mission-icon') })
-        .bindPopup(`<b>${escapeHtml(t.name)}</b><br><small>${escapeHtml(m.title)}${t.done ? '（達成）' : ''}</small>`)
-        .addTo(missionLayer);
+      MV.emoji(missionLayer, [t.lat, t.lng], t.done ? '✅' : '🎯',
+        `<b>${escapeHtml(t.name)}</b><br><small>${escapeHtml(m.title)}${t.done ? '（達成）' : ''}</small>`);
     });
   });
   // 写真の場所
   dbGetAll('photos').then((photos) => {
     photos.filter((p) => p.lat != null).forEach((p) => {
-      const marker = L.marker([p.lat, p.lng], { icon: emojiIcon('📷', 'mission-icon') }).addTo(missionLayer);
-      marker.bindPopup('読み込み中…');
-      marker.on('popupopen', async () => {
+      // 写真はポップアップを開いたときに読み込む
+      MV.emoji(missionLayer, [p.lat, p.lng], '📷', async () => {
         const url = await photoUrl(p.id);
-        marker.setPopupContent(url ? `<img src="${url}" class="popup-photo" alt="写真">` : '写真が見つかりません');
+        return url ? `<img src="${url}" class="popup-photo" alt="写真">` : '写真が見つかりません';
       });
     });
   }).catch((e) => console.warn(e));

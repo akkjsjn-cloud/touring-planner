@@ -313,6 +313,7 @@ function renderDays() {
       <div class="weather" id="weather-${i}">${weather}</div>
       <div class="cost" id="cost-${i}"></div>
       ${day.points ? `<div class="buttons"><button type="button" class="small" data-find-stay="${i}">この日の泊まる場所を探す</button></div>` : ''}
+      ${typeof navLinks === 'function' ? navLinks(i) : ''}
     </div>`;
   }).join('');
   document.getElementById('days').innerHTML = html;

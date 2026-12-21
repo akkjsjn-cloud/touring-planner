@@ -99,21 +99,17 @@ function currentDayIndex() {
 
 // ----- 現在地のアイコン -----
 
-function vehicleIcon(heading) {
+// 現在地のアイコンのHTML（車両の種類で絵が変わり、進む方向に矢印が回る）
+function vehicleIconHtml(heading) {
   const emoji = state.settings.vehicleType === '車' ? '🚗' : '🏍️';
   const color = state.settings.iconColor || '#2563eb';
   const arrow = heading == null ? ''
     : `<div class="heading" style="transform:rotate(${heading}deg)"><div class="arrow" style="border-bottom-color:${color}"></div></div>`;
-  return L.divIcon({
-    className: 'vehicle-icon',
-    html: `${arrow}<div class="vehicle-body" style="background:${color}">${emoji}</div>`,
-    iconSize: [44, 44],
-    iconAnchor: [22, 22],
-  });
+  return `<div class="vehicle-icon">${arrow}<div class="vehicle-body" style="background:${color}">${emoji}</div></div>`;
 }
 
 function refreshVehicleIcon() {
-  if (posMarker) posMarker.setIcon(vehicleIcon(lastFix ? lastFix.heading : null));
+  if (posMarker) posMarker.setHtml(vehicleIconHtml(lastFix ? lastFix.heading : null));
 }
 
 // ----- 画面の状態 -----
@@ -139,21 +135,18 @@ function setFollow(value) {
 
 // 速度に合わせて、地図の縮尺を変える（速いほど広く見せる）
 function followView() {
-  if (!map || !lastFix) return;
+  if (!MV.ready || !lastFix) return;
   let zoom = 16;
   if (speedKmh >= 80) zoom = 13;
   else if (speedKmh >= 50) zoom = 14;
   else if (speedKmh >= 20) zoom = 15;
-  map.setView([lastFix.lat, lastFix.lng], zoom);
+  MV.setView([lastFix.lat, lastFix.lng], zoom);
 }
 
 // 走っている／止まっているの切り替え
 // 地図を指で動かせるかどうか
 function setMapInteraction(enabled) {
-  if (!map) return;
-  ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard'].forEach((h) => {
-    if (map[h]) map[h][enabled ? 'enable' : 'disable']();
-  });
+  MV.setInteraction(enabled);
 }
 
 function setMoving(value, now) {
@@ -257,7 +250,7 @@ async function checkFuelRange(lat, lng) {
       .map((s) => ({ ...s, km: haversineKm([lat, lng], [s.lat, s.lng]) * ROAD_FACTOR }))
       .sort((a, b) => a.km - b.km)[0];
     toast(`燃料の残りで走れるのは約${Math.round(left)}km。いちばん近いスタンドまで約${Math.round(nearest.km)}km（${nearest.name}）です。`, [
-      { label: '地図で見る', onClick: () => { showPoiResults([{ ...nearest, category: 'fuel' }]); map.setView([nearest.lat, nearest.lng], 14); } },
+      { label: '地図で見る', onClick: () => { showPoiResults([{ ...nearest, category: 'fuel' }]); MV.setView([nearest.lat, nearest.lng], 14); } },
     ], 20000);
   } catch (e) {
     console.warn(e);
@@ -305,11 +298,12 @@ function onPosition(pos) {
   if (heading == null || Number.isNaN(heading)) heading = lastFix ? lastFix.heading : null;
   lastFix = { lat, lng, t: now, heading, speed: speedKmh, accuracy };
 
-  if (map) {
-    if (!posMarker) posMarker = L.marker([lat, lng], { icon: vehicleIcon(heading), zIndexOffset: 1000 }).addTo(posLayer);
-    else {
-      posMarker.setLatLng([lat, lng]);
-      posMarker.setIcon(vehicleIcon(heading));
+  if (MV.ready) {
+    if (!posMarker) {
+      posMarker = MV.marker(posLayer, [lat, lng], { html: vehicleIconHtml(heading), size: [44, 44], zIndex: 1000 });
+    } else {
+      posMarker.setPos([lat, lng]);
+      posMarker.setHtml(vehicleIconHtml(heading));
     }
     if (followMode) followView();
   }
@@ -391,8 +385,8 @@ function recordPoint(now) {
   trackPoints.push(point);
   dbAddMany('track', [point]).catch((e) => console.warn(e));
   if (trackLayer) {
-    if (!liveLine) liveLine = L.polyline([], { color: '#111827', weight: 3, opacity: 0.6 }).addTo(trackLayer);
-    liveLine.addLatLng([point.lat, point.lng]);
+    if (!liveLine) liveLine = MV.line(trackLayer, [], { color: '#111827', weight: 3, opacity: 0.6 });
+    liveLine.addPoint([point.lat, point.lng]);
   }
   updateTrackCount();
 }
@@ -416,11 +410,11 @@ function toggleRecording() {
 // 記録の途切れで線を分けて描く
 function drawTrack() {
   if (!trackLayer) return;
-  trackLayer.clearLayers();
+  trackLayer.clear();
   liveLine = null;
   let segment = [];
   const flush = () => {
-    if (segment.length >= 2) L.polyline(segment, { color: '#111827', weight: 3, opacity: 0.6 }).addTo(trackLayer);
+    if (segment.length >= 2) MV.line(trackLayer, segment, { color: '#111827', weight: 3, opacity: 0.6 });
     segment = [];
   };
   trackPoints.forEach((p, i) => {
@@ -478,7 +472,7 @@ async function initTracking() {
   document.getElementById('btn-track').addEventListener('click', () => (tracking ? stopTracking() : startTracking()));
   document.getElementById('btn-record').addEventListener('click', toggleRecording);
   document.getElementById('btn-recenter').addEventListener('click', () => setFollow(true));
-  if (map) map.on('dragstart', () => { if (tracking) setFollow(false); });
+  if (MV.ready) MV.onUserDrag(() => { if (tracking) setFollow(false); });
 
   const interval = document.getElementById('track-interval');
   interval.value = String(state.settings.trackInterval || 15);

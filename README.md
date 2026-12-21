@@ -18,6 +18,9 @@
 
 ### 地図（フェーズ2）
 - 地図をメインにした6ページ構成（地図・日程・費用・スポット・ミッション・設定）
+- 地図はOpenStreetMapとGoogleマップを設定で切り替えられる（`mapview.js` に切り替え口をまとめ、ほかのファイルは地図の種類を意識しない）
+  - Googleマップのときは、地名の検索とルートの計算もGoogle（Geocoding API・Routes API）を使う
+- 日程の各日に「Googleマップで開く」「Appleマップで開く」リンク（ナビはナビアプリに任せる）
 - ルート欄の地名（「高松→蒜山→鳥取砂丘」）から距離と走行時間を自動計算
 - 同じ名前の地名がほかにあるときは、ひとつ前の地点にいちばん近い候補を選ぶ。「若狭(福井)」のように県名も指定できる
 
@@ -72,6 +75,7 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 | `style.css` | 見た目 |
 | `db.js` | IndexedDB（走行記録と写真の保存） |
 | `app.js` | データ、日程と費用の計算、ページ切り替え |
+| `mapview.js` | 地図の切り替え口（OpenStreetMap／Googleマップ）、ナビアプリへのリンク |
 | `map.js` | 地図、地名の検索、距離の計算 |
 | `expenses.js` | 出費の記録、実燃費（フェーズ3） |
 | `poi.js` | 周辺検索、スポット、マイマップ、天気（フェーズ4） |
@@ -86,7 +90,9 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 - 地図そのものは北が上のまま。進む方向はアイコンの矢印で表示している
 - マイマップはKMLだけ対応（KMZは非対応）
 - 高速の判定は簡易的なもので、高速のすぐ横の一般道では間違えることがある
-- 距離の自動計算で実際の道のりを出すには、OpenRouteServiceのAPIキー（無料）が必要
+- 距離の自動計算で実際の道のりを出すには、OpenRouteServiceのAPIキー（無料）か、GoogleのAPIキーが必要
+- Googleのルート計算は日本では二輪に対応していないため、車のルートで計算する
+- Appleマップのリンクは経由地を渡せないため、出発地からゴールまで
 
 ## 使用技術
 
@@ -100,5 +106,6 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 - 地名の検索：[Nominatim](https://nominatim.org/)（利用規約に従い1秒に1回まで、結果は端末に保存して再利用）
 - ルートの計算：© [openrouteservice.org](https://openrouteservice.org/) by HeiGIT
 - 天気予報：[Open-Meteo](https://open-meteo.com/)（CC BY 4.0）
+- Googleマップを使う設定のとき：Google Maps Platform（Maps JavaScript API・Geocoding API・Routes API）
 
 APIキー、位置情報、写真は各自の端末のブラウザにだけ保存し、リポジトリにもサーバーにも送りません。

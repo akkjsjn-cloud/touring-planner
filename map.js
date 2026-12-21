@@ -1,7 +1,8 @@
 'use strict';
 
 // ===== 地図（フェーズ2） =====
-// app.js の state / save / num / escapeHtml / renderDays / updateTotals を使う
+// app.js の state / save / num / escapeHtml / renderDays / updateTotals と、
+// mapview.js の MV（OpenStreetMapとGoogleマップの切り替え口）を使う
 // initMap() は main.js から呼ばれる
 
 const GEOCODE_STORAGE = 'touring-planner-geocode-v2'; // 地名→候補の保存先（キャッシュ）
@@ -10,7 +11,7 @@ const DAY_COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#8b5cf6', '#089
 const ROAD_FACTOR = 1.3;     // 直線距離から道のりを概算するときの倍率
 const SUSPICIOUS_KM = 250;   // 隣どうしの地点がこれ以上離れていたら「地名の間違いかも」と知らせる
 
-let map = null;
+// 地図の上のグループ（地図の準備ができるまでは null）
 let routeLayer = null;   // 日程のルート
 let spotLayer = null;    // 自分で登録したスポット（poi.js）
 let poiLayer = null;     // 周辺検索の結果（poi.js）
@@ -129,13 +130,32 @@ function decodePolyline(str) {
 
 // ----- 外部API -----
 
-// 地名の候補を最大5件もらう（Nominatim）。利用規約により1秒に1回まで
+// 検索結果を保存するときの名前。GoogleとOpenStreetMapの結果は混ぜない
+// （Googleの規約で、Googleの検索結果はGoogleの地図で使うことになっているため）
+function cacheKey(name, near = null) {
+  const prefix = MV.usingGoogle() ? 'g:' : '';
+  return prefix + (near ? `${name}@${near[0].toFixed(1)},${near[1].toFixed(1)}` : name);
+}
+
+function cachedCandidates(name) {
+  return geocodeCache[cacheKey(name)] || [];
+}
+
+// 地名の候補を最大5件もらう（GoogleマップかNominatim）
+// near を渡すと、その地点のまわり（約150km四方）で探す
 let lastGeocodeAt = 0;
-// near を渡すと、その地点のまわり（約150km四方）だけで探す
 async function geocodeCandidates(name, near = null) {
-  const key = near ? `${name}@${near[0].toFixed(1)},${near[1].toFixed(1)}` : name;
+  const key = cacheKey(name, near);
   if (geocodeCache[key]) return geocodeCache[key];
 
+  if (MV.usingGoogle()) {
+    const candidates = await googleGeocode(toQuery(name), near);
+    geocodeCache[key] = candidates;
+    saveJson(GEOCODE_STORAGE, geocodeCache);
+    return candidates;
+  }
+
+  // Nominatimは利用規約により1秒に1回まで
   const wait = 1100 - (Date.now() - lastGeocodeAt);
   if (wait > 0) await sleep(wait);
   lastGeocodeAt = Date.now();
@@ -173,11 +193,21 @@ function pickNearest(candidates, prev) {
 // こうしておくと、同じ名前の別の場所に飛ばない
 function rememberPlace(name, lat, lng) {
   geocodeCache[name] = [{ lat, lng, label: name }];
+  geocodeCache[`g:${name}`] = [{ lat, lng, label: name }];
   saveJson(GEOCODE_STORAGE, geocodeCache);
 }
 
-// 道のりを計算する（OpenRouteService）
+// 道のりを計算する（GoogleマップかOpenRouteService）
 async function fetchRoute(coords, avoidHighways) {
+  if (MV.usingGoogle()) return googleRoute(coords, avoidHighways);
+  return fetchOrsRoute(coords, avoidHighways);
+}
+
+function canCalcRoute() {
+  return MV.usingGoogle() || getOrsKey() !== '';
+}
+
+async function fetchOrsRoute(coords, avoidHighways) {
   const body = {
     coordinates: coords.map(([lat, lng]) => [lng, lat]),
     // 地名の検索結果は、湖や山・島の真ん中など道路から離れた場所になることがある。
@@ -238,7 +268,7 @@ async function calcAllRoutes() {
       const result = [];
       let ok = true;
       for (const name of points) {
-        const candidates = geocodeCache[name] || [];
+        const candidates = cachedCandidates(name);
         if (!candidates.length) {
           failed.add(name);
           ok = false;
@@ -265,7 +295,7 @@ async function calcAllRoutes() {
     }
 
     // 3. 日ごとに距離を出す
-    const useRoute = getOrsKey() !== '';
+    const useRoute = canCalcRoute();
     const routeErrors = [];
     let done = 0;
     for (let i = 0; i < state.days.length; i++) {
@@ -331,8 +361,8 @@ async function calcAllRoutes() {
 // ----- 地図の描画 -----
 
 function drawRoutes(fit = true) {
-  if (!map) return;
-  routeLayer.clearLayers();
+  if (!MV.ready) return;
+  routeLayer.clear();
   dayLayers = [];
 
   state.days.forEach((day, i) => {
@@ -342,30 +372,42 @@ function drawRoutes(fit = true) {
     if (latlngs.length < 2) return;
 
     const color = DAY_COLORS[i % DAY_COLORS.length];
-    const group = L.featureGroup().addTo(routeLayer);
+    const group = MV.layer(); // その日の線と点（「地図で見る」で使う）
 
-    L.polyline(latlngs, {
+    group.add(MV.line(routeLayer, latlngs, {
       color,
-      weight: 4,
-      opacity: 0.85,
-      dashArray: g.type === 'line' ? '6 6' : null, // 概算は点線
-    }).bindPopup(`${i + 1}日目：${escapeHtml(day.route)}`).addTo(group);
+      dash: g.type === 'line', // 概算は点線
+      popup: `${i + 1}日目：${escapeHtml(day.route)}${navLinks(i)}`,
+    }));
 
     // 経由地（タップすると、どの場所に決まったかがわかる）
     (day.points || []).forEach((p, j) => {
       const isGoal = j === day.points.length - 1;
-      L.circleMarker(p.pos, {
-        radius: isGoal ? 7 : 4, color, weight: 3, fillColor: '#fff', fillOpacity: 1,
-      }).bindPopup(`${i + 1}日目 ${escapeHtml(p.name)}<br><small>${escapeHtml(p.label)}</small>`)
-        .addTo(group);
+      const size = isGoal ? 16 : 10;
+      group.add(MV.marker(routeLayer, p.pos, {
+        html: `<div class="route-dot" style="border-color:${color}"></div>`,
+        size: [size, size],
+        popup: `${i + 1}日目 ${escapeHtml(p.name)}<br><small>${escapeHtml(p.label)}</small>`,
+      }));
     });
 
     dayLayers[i] = group;
   });
 
-  if (fit && routeLayer.getLayers().length) {
-    map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
-  }
+  if (fit && !routeLayer.isEmpty()) MV.fitLayers([routeLayer]);
+}
+
+// ナビアプリで開くリンク（日程のカードと、地図のポップアップで使う）
+function navLinks(i) {
+  const day = state.days[i];
+  const points = day.points && day.points.length >= 2
+    ? day.points
+    : parsePoints(day.route).map((name) => ({ name }));
+  if (points.length < 2) return '';
+  return `<div class="nav-links">
+    <a href="${googleMapsUrl(points)}" target="_blank" rel="noopener">Googleマップで開く</a>
+    <a href="${appleMapsUrl(points)}" target="_blank" rel="noopener">Appleマップで開く</a>
+  </div>`;
 }
 
 // 指定した日のルートにズームする（日程ページの「地図で見る」）
@@ -374,11 +416,11 @@ function focusDay(i) {
 }
 
 function applyFocus() {
-  if (pendingFocus === null || !map) return;
+  if (pendingFocus === null || !MV.ready) return;
   const layer = dayLayers[pendingFocus];
   pendingFocus = null;
   if (layer) {
-    map.fitBounds(layer.getBounds(), { padding: [40, 40] });
+    MV.fitLayers([layer], 40);
   } else {
     setStatus('この日はまだ地図に出ていません。「地名から距離を計算」を押してください。');
   }
@@ -386,12 +428,28 @@ function applyFocus() {
 
 // 地図のページが表示されたとき（app.js から呼ばれる）
 function onMapShown() {
-  if (!map) return;
-  map.invalidateSize(); // 隠れていた間の大きさを計算し直す
+  if (!MV.ready) return;
+  MV.resize(); // 隠れていた間の大きさを計算し直す
   applyFocus();
 }
 
-function initMap() {
+// Googleマップの設定欄（設定ページ）
+function initGoogleSettings() {
+  const use = document.getElementById('google-use');
+  const key = document.getElementById('google-key');
+  const mapId = document.getElementById('google-map-id');
+  use.checked = MV.google.use;
+  key.value = MV.google.key;
+  mapId.value = MV.google.mapId;
+  document.getElementById('google-save').addEventListener('click', () => {
+    saveGoogleSettings({ use: use.checked, key: key.value.trim(), mapId: mapId.value.trim() });
+    location.reload(); // 地図を作り直すため、読み込み直す
+  });
+  document.getElementById('map-provider').textContent = MV.usingGoogle()
+    ? '今の地図：Googleマップ' : '今の地図：OpenStreetMap';
+}
+
+async function initMap() {
   // 前の版の検索結果（間違った場所が入っていることがある）を消す
   try { localStorage.removeItem('touring-planner-geocode'); } catch (e) { /* 何もしない */ }
 
@@ -409,24 +467,22 @@ function initMap() {
 
   document.getElementById('calc-routes').addEventListener('click', calcAllRoutes);
 
-  if (typeof L === 'undefined') {
-    setStatus('地図を読み込めませんでした。通信状態を確認してください。', true);
+  try {
+    await MV.init('map');
+  } catch (e) {
+    setStatus(e.message, true);
+    initGoogleSettings();
     return;
   }
+  initGoogleSettings();
 
-  map = L.map('map').setView([36.2, 138.25], 5);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      + ' | ルート: &copy; openrouteservice.org by HeiGIT',
-  }).addTo(map);
-  lineLayer = L.featureGroup().addTo(map);
-  routeLayer = L.featureGroup().addTo(map);
-  trackLayer = L.featureGroup().addTo(map);
-  spotLayer = L.featureGroup().addTo(map);
-  missionLayer = L.featureGroup().addTo(map);
-  poiLayer = L.featureGroup().addTo(map);
-  posLayer = L.featureGroup().addTo(map);
+  lineLayer = MV.layer();
+  routeLayer = MV.layer();
+  trackLayer = MV.layer();
+  spotLayer = MV.layer();
+  missionLayer = MV.layer();
+  poiLayer = MV.layer();
+  posLayer = MV.layer();
   drawRoutes();
   onMapShown();
 }
