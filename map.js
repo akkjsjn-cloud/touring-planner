@@ -140,7 +140,7 @@ async function fetchRoute(coords, avoidHighways) {
   const body = { coordinates: coords.map(([lat, lng]) => [lng, lat]) };
   if (avoidHighways) body.options = { avoid_features: ['highways'] };
 
-  const res = await fetch('https://api.openrouteservice.org/v2/directions/driving-car', {
+  const res = await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car', {
     method: 'POST',
     headers: { Authorization: getOrsKey(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
