@@ -172,16 +172,29 @@ function rememberPlace(name, lat, lng) {
 
 // 道のりを計算する（OpenRouteService）
 async function fetchRoute(coords, avoidHighways) {
-  const body = { coordinates: coords.map(([lat, lng]) => [lng, lat]) };
+  const body = {
+    coordinates: coords.map(([lat, lng]) => [lng, lat]),
+    // 地名の検索結果は、湖や山・島の真ん中など道路から離れた場所になることがある。
+    // -1 は「どれだけ離れていても、いちばん近い道路から計算する」という意味
+    radiuses: coords.map(() => -1),
+  };
   if (avoidHighways) body.options = { avoid_features: ['highways'] };
 
-  const res = await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car', {
+  const res = await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car/json', {
     method: 'POST',
     headers: { Authorization: getOrsKey(), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (res.status === 401 || res.status === 403) throw new Error('APIキーが正しくないようです');
-  if (!res.ok) throw new Error(`ルートの計算に失敗しました（${res.status}）`);
+  if (res.status === 401 || res.status === 403) throw new Error('APIキーが正しくないか、使える回数を超えたようです');
+  if (!res.ok) {
+    // サーバーからのエラーの説明があれば一緒に出す
+    let detail = '';
+    try {
+      const err = (await res.json()).error;
+      detail = typeof err === 'string' ? err : (err && err.message) || '';
+    } catch (e) { /* 説明なし */ }
+    throw new Error(`ルートの計算に失敗しました（${res.status}${detail ? `：${detail}` : ''}）`);
+  }
 
   const route = (await res.json()).routes[0];
   return {
@@ -232,6 +245,7 @@ async function calcAllRoutes() {
 
     // 3. 日ごとに距離を出す
     const useRoute = getOrsKey() !== '';
+    const routeErrors = [];
     let done = 0;
     for (let i = 0; i < state.days.length; i++) {
       const points = resolved[i];
@@ -239,15 +253,24 @@ async function calcAllRoutes() {
       const coords = points.map((p) => p.pos);
       const day = state.days[i];
 
+      let routed = false;
       if (useRoute) {
         setStatus(`ルートを計算中… ${i + 1}日目`);
-        // 高速代を入れた日は高速も使う。それ以外は下道
-        const r = await fetchRoute(coords, num(day.toll) === 0);
-        day.km = Math.round(r.km);
-        day.minutes = r.minutes;
-        day.geometry = { type: 'encoded', data: r.geometry };
-        day.kmSource = 'route';
-      } else {
+        try {
+          // 高速代を入れた日は高速も使う。それ以外は下道
+          const r = await fetchRoute(coords, num(day.toll) === 0);
+          day.km = Math.round(r.km);
+          day.minutes = r.minutes;
+          day.geometry = { type: 'encoded', data: r.geometry };
+          day.kmSource = 'route';
+          routed = true;
+        } catch (err) {
+          // APIキーの問題なら全部止める。それ以外は、その日だけ概算にして続ける
+          if (/APIキー/.test(err.message)) throw err;
+          routeErrors.push(`${i + 1}日目（${err.message}）`);
+        }
+      }
+      if (!routed) {
         let km = 0;
         for (let j = 1; j < coords.length; j++) km += haversineKm(coords[j - 1], coords[j]);
         day.km = Math.round(km * ROAD_FACTOR);
@@ -266,10 +289,11 @@ async function calcAllRoutes() {
 
     let message = `${done}日分の距離を計算しました。`;
     if (!useRoute) message += 'APIキーがないので、直線距離から概算しています。';
+    if (routeErrors.length) message += ` 道のりを出せず概算にした日：${routeErrors.join('、')}。`;
     if (failed.size) message += ` 見つからなかった地点：${[...failed].join('、')}。`;
     if (warnings.length) message += ` 離れすぎている区間：${warnings.join('、')}。`;
     if (failed.size || warnings.length) message += '地名を変えるか「若狭(福井)」のように県名を付けてください。';
-    setStatus(message, failed.size > 0 || warnings.length > 0);
+    setStatus(message, failed.size > 0 || warnings.length > 0 || routeErrors.length > 0);
   } catch (e) {
     setStatus(e.message, true);
   } finally {
