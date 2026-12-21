@@ -324,7 +324,7 @@ function googleGeocode(query, near) {
 }
 
 // ルートの計算（Google Routes API）。日本では二輪のルートに対応していないので車のルートを使う
-async function googleRoute(coords, avoidHighways) {
+async function googleRoute(coords, avoidHighways, avoidFerries = true) {
   if (coords.length > 27) throw new Error('経由地が多すぎます（1日25か所まで）');
   const point = ([lat, lng]) => ({ location: { latLng: { latitude: lat, longitude: lng } } });
   const body = {
@@ -332,7 +332,7 @@ async function googleRoute(coords, avoidHighways) {
     destination: point(coords[coords.length - 1]),
     intermediates: coords.slice(1, -1).map(point),
     travelMode: 'DRIVE',
-    routeModifiers: { avoidHighways, avoidFerries: true },
+    routeModifiers: { avoidHighways, avoidFerries },
     languageCode: 'ja-JP',
     units: 'METRIC',
   };

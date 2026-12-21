@@ -199,23 +199,28 @@ function rememberPlace(name, lat, lng) {
 
 // 道のりを計算する（GoogleマップかOpenRouteService）
 async function fetchRoute(coords, avoidHighways) {
-  if (MV.usingGoogle()) return googleRoute(coords, avoidHighways);
-  return fetchOrsRoute(coords, avoidHighways);
+  // フェリーを使うかは設定で選べる（使わないと、島や湖の対岸には行けない）
+  const avoidFerries = !state.settings.allowFerries;
+  if (MV.usingGoogle()) return googleRoute(coords, avoidHighways, avoidFerries);
+  return fetchOrsRoute(coords, avoidHighways, avoidFerries);
 }
 
 function canCalcRoute() {
   return MV.usingGoogle() || getOrsKey() !== '';
 }
 
-async function fetchOrsRoute(coords, avoidHighways) {
+async function fetchOrsRoute(coords, avoidHighways, avoidFerries) {
   const body = {
     coordinates: coords.map(([lat, lng]) => [lng, lat]),
     // 地名の検索結果は、湖や山・島の真ん中など道路から離れた場所になることがある。
     // -1 は「どれだけ離れていても、いちばん近い道路から計算する」という意味
     radiuses: coords.map(() => -1),
   };
-  // フェリーは使わない（遠くの地点に船で渡る、ありえないルートを防ぐ）。高速代がない日は高速も使わない
-  body.options = { avoid_features: avoidHighways ? ['highways', 'ferries'] : ['ferries'] };
+  // 高速代がない日は高速を使わない。フェリーは設定で使わないことにしていれば使わない
+  const avoid = [];
+  if (avoidHighways) avoid.push('highways');
+  if (avoidFerries) avoid.push('ferries');
+  if (avoid.length) body.options = { avoid_features: avoid };
 
   const res = await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car/json', {
     method: 'POST',
