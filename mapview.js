@@ -338,6 +338,9 @@ async function googleRoute(coords, avoidHighways) {
   };
   const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
     method: 'POST',
+    // APIキーの「ウェブサイトの制限」で判定できるように、ページのURLをそのまま送る
+    // （何も指定しないと、ブラウザは https://〇〇.github.io/ の部分しか送らない）
+    referrerPolicy: 'no-referrer-when-downgrade',
     headers: {
       'Content-Type': 'application/json',
       'X-Goog-Api-Key': MV.google.key,
@@ -345,8 +348,11 @@ async function googleRoute(coords, avoidHighways) {
     },
     body: JSON.stringify(body),
   });
-  if (res.status === 401 || res.status === 403) throw new Error('GoogleのAPIキーが使えないか、Routes APIが有効になっていません');
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 || res.status === 403) {
+    const detail = data.error ? `（${data.error.status || ''} ${data.error.message || ''}）` : '';
+    throw new Error(`GoogleのAPIキーが使えないか、Routes APIが有効になっていません${detail}`);
+  }
   if (!res.ok) throw new Error(`ルートの計算に失敗しました（${res.status}${data.error ? `：${data.error.message}` : ''}）`);
   const route = (data.routes || [])[0];
   if (!route) throw new Error('ルートが見つかりませんでした');
