@@ -3,13 +3,16 @@
 // ===== 地図（フェーズ2） =====
 // app.js の state / save / num / escapeHtml / renderDays / updateTotals を使う
 
-const GEOCODE_STORAGE = 'touring-planner-geocode'; // 地名→座標の保存先（キャッシュ）
-const ORS_KEY_STORAGE = 'touring-planner-ors-key'; // APIキーの保存先（この端末だけ）
+const GEOCODE_STORAGE = 'touring-planner-geocode-v2'; // 地名→候補の保存先（キャッシュ）
+const ORS_KEY_STORAGE = 'touring-planner-ors-key';    // APIキーの保存先（この端末だけ）
 const DAY_COLORS = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#8b5cf6', '#0891b2', '#db2777'];
-const ROAD_FACTOR = 1.3; // 直線距離から道のりを概算するときの倍率
+const ROAD_FACTOR = 1.3;     // 直線距離から道のりを概算するときの倍率
+const SUSPICIOUS_KM = 250;   // 隣どうしの地点がこれ以上離れていたら「地名の間違いかも」と知らせる
 
 let map = null;
 let routeLayer = null;
+let dayLayers = [];      // 日ごとのルート（「地図で見る」で使う）
+let pendingFocus = null; // 地図が表示されたらズームしたい日
 
 // ----- 保存まわり -----
 
@@ -30,7 +33,7 @@ function saveJson(key, value) {
   }
 }
 
-const geocodeCache = loadJson(GEOCODE_STORAGE, {});
+let geocodeCache = loadJson(GEOCODE_STORAGE, {});
 
 function getOrsKey() {
   try {
@@ -61,6 +64,12 @@ function setStatus(text, isError = false) {
 // 「A→B・C→D」を ["A", "B", "C", "D"] にする
 function parsePoints(route) {
   return String(route).split(/→|->|・/).map((s) => s.trim()).filter(Boolean);
+}
+
+// 「若狭(福井)」→ 検索用の「若狭 福井」にする
+function toQuery(name) {
+  const m = name.match(/^(.+?)[(（](.+?)[)）]$/);
+  return m ? `${m[1]} ${m[2]}` : name;
 }
 
 // 各日の地点リストを作る。前日の最後の地点から出発したことにする
@@ -113,26 +122,38 @@ function decodePolyline(str) {
 
 // ----- 外部API -----
 
-// 地名を座標にする（Nominatim）。利用規約により1秒に1回まで
+// 地名の候補を最大5件もらう（Nominatim）。利用規約により1秒に1回まで
 let lastGeocodeAt = 0;
-async function geocode(name) {
+async function geocodeCandidates(name) {
   if (geocodeCache[name]) return geocodeCache[name];
 
   const wait = 1100 - (Date.now() - lastGeocodeAt);
   if (wait > 0) await sleep(wait);
   lastGeocodeAt = Date.now();
 
-  const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1'
-    + `&countrycodes=jp&accept-language=ja&q=${encodeURIComponent(name)}`;
+  const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5'
+    + `&countrycodes=jp&accept-language=ja&q=${encodeURIComponent(toQuery(name))}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`地点の検索に失敗しました（${res.status}）`);
   const data = await res.json();
-  if (!data.length) return null;
 
-  const pos = [Number(data[0].lat), Number(data[0].lon)];
-  geocodeCache[name] = pos;
+  const candidates = data.map((d) => ({
+    lat: Number(d.lat),
+    lng: Number(d.lon),
+    label: d.display_name,
+  }));
+  geocodeCache[name] = candidates;
   saveJson(GEOCODE_STORAGE, geocodeCache);
-  return pos;
+  return candidates;
+}
+
+// 候補の中から、ひとつ前の地点にいちばん近いものを選ぶ
+// （同じ名前の場所がほかの県にあっても、ルートの流れに合うほうを選べる）
+function pickNearest(candidates, prev) {
+  if (!prev) return candidates[0];
+  return candidates.reduce((best, c) => (
+    haversineKm(prev, [c.lat, c.lng]) < haversineKm(prev, [best.lat, best.lng]) ? c : best
+  ));
 }
 
 // 道のりを計算する（OpenRouteService）
@@ -164,21 +185,44 @@ async function calcAllRoutes() {
   try {
     const dayPoints = buildDayPoints();
 
-    // 1. 地名を座標にする
+    // 1. 地名の候補を集める
     const names = [...new Set(dayPoints.filter(Boolean).flat())];
-    const failed = [];
     for (let i = 0; i < names.length; i++) {
       setStatus(`地点を検索中… ${i + 1}/${names.length}（${names[i]}）`);
-      if (!(await geocode(names[i]))) failed.push(names[i]);
+      await geocodeCandidates(names[i]);
     }
 
-    // 2. 日ごとに距離を出す
+    // 2. ルートの流れに沿って、各地点の候補を1つに決める
+    const failed = new Set();
+    const warnings = [];
+    let prev = null;
+    const resolved = dayPoints.map((points, i) => {
+      if (!points) return null;
+      const result = [];
+      for (const name of points) {
+        const candidates = geocodeCache[name] || [];
+        if (!candidates.length) {
+          failed.add(name);
+          return null;
+        }
+        const best = pickNearest(candidates, prev);
+        const pos = [best.lat, best.lng];
+        if (prev && result.length && haversineKm(prev, pos) > SUSPICIOUS_KM) {
+          warnings.push(`${i + 1}日目の「${result[result.length - 1].name}→${name}」`);
+        }
+        result.push({ name, label: best.label, pos });
+        prev = pos;
+      }
+      return result;
+    });
+
+    // 3. 日ごとに距離を出す
     const useRoute = getOrsKey() !== '';
     let done = 0;
     for (let i = 0; i < state.days.length; i++) {
-      const points = dayPoints[i];
-      if (!points || points.some((n) => failed.includes(n))) continue;
-      const coords = points.map((n) => geocodeCache[n]);
+      const points = resolved[i];
+      if (!points) continue;
+      const coords = points.map((p) => p.pos);
       const day = state.days[i];
 
       if (useRoute) {
@@ -197,6 +241,7 @@ async function calcAllRoutes() {
         day.geometry = { type: 'line', data: coords };
         day.kmSource = 'estimate';
       }
+      day.points = points; // どの場所に決まったか（地図の確認用）
       done++;
     }
 
@@ -207,8 +252,10 @@ async function calcAllRoutes() {
 
     let message = `${done}日分の距離を計算しました。`;
     if (!useRoute) message += 'APIキーがないので、直線距離から概算しています。';
-    if (failed.length) message += ` 見つからなかった地点：${failed.join('、')}（地名を変えてみてください）`;
-    setStatus(message, failed.length > 0);
+    if (failed.size) message += ` 見つからなかった地点：${[...failed].join('、')}。`;
+    if (warnings.length) message += ` 離れすぎている区間：${warnings.join('、')}。`;
+    if (failed.size || warnings.length) message += '地名を変えるか「若狭(福井)」のように県名を付けてください。';
+    setStatus(message, failed.size > 0 || warnings.length > 0);
   } catch (e) {
     setStatus(e.message, true);
   } finally {
@@ -221,6 +268,7 @@ async function calcAllRoutes() {
 function drawRoutes() {
   if (!map) return;
   routeLayer.clearLayers();
+  dayLayers = [];
 
   state.days.forEach((day, i) => {
     const g = day.geometry;
@@ -229,17 +277,25 @@ function drawRoutes() {
     if (latlngs.length < 2) return;
 
     const color = DAY_COLORS[i % DAY_COLORS.length];
+    const group = L.featureGroup().addTo(routeLayer);
+
     L.polyline(latlngs, {
       color,
       weight: 4,
       opacity: 0.85,
       dashArray: g.type === 'line' ? '6 6' : null, // 概算は点線
-    }).bindPopup(`${i + 1}日目：${escapeHtml(day.route)}`).addTo(routeLayer);
+    }).bindPopup(`${i + 1}日目：${escapeHtml(day.route)}`).addTo(group);
 
-    // その日のゴール地点
-    L.circleMarker(latlngs[latlngs.length - 1], {
-      radius: 6, color, weight: 3, fillColor: '#fff', fillOpacity: 1,
-    }).bindTooltip(`${i + 1}日目`).addTo(routeLayer);
+    // 経由地（タップすると、どの場所に決まったかがわかる）
+    (day.points || []).forEach((p, j) => {
+      const isGoal = j === day.points.length - 1;
+      L.circleMarker(p.pos, {
+        radius: isGoal ? 7 : 4, color, weight: 3, fillColor: '#fff', fillOpacity: 1,
+      }).bindPopup(`${i + 1}日目 ${escapeHtml(p.name)}<br><small>${escapeHtml(p.label)}</small>`)
+        .addTo(group);
+    });
+
+    dayLayers[i] = group;
   });
 
   if (routeLayer.getLayers().length) {
@@ -247,11 +303,44 @@ function drawRoutes() {
   }
 }
 
+// 指定した日のルートにズームする（日程ページの「地図で見る」）
+function focusDay(i) {
+  pendingFocus = i;
+}
+
+function applyFocus() {
+  if (pendingFocus === null || !map) return;
+  const layer = dayLayers[pendingFocus];
+  pendingFocus = null;
+  if (layer) {
+    map.fitBounds(layer.getBounds(), { padding: [40, 40] });
+  } else {
+    setStatus('この日はまだ地図に出ていません。「地名から距離を計算」を押してください。');
+  }
+}
+
+// 地図のページが表示されたとき（app.js から呼ばれる）
+function onMapShown() {
+  if (!map) return;
+  map.invalidateSize(); // 隠れていた間の大きさを計算し直す
+  applyFocus();
+}
+
 function initMap() {
-  // APIキーの欄
+  // 前の版の検索結果（間違った場所が入っていることがある）を消す
+  try { localStorage.removeItem('touring-planner-geocode'); } catch (e) { /* 何もしない */ }
+
+  // APIキーの欄（設定ページ）
   const keyInput = document.getElementById('ors-key');
   keyInput.value = getOrsKey();
   keyInput.addEventListener('change', () => setOrsKey(keyInput.value.trim()));
+
+  // 地点の検索結果をリセット（間違った場所が保存されてしまったとき用）
+  document.getElementById('clear-geocode').addEventListener('click', () => {
+    geocodeCache = {};
+    saveJson(GEOCODE_STORAGE, geocodeCache);
+    alert('地点の検索結果をリセットしました。もう一度「地名から距離を計算」を押してください。');
+  });
 
   document.getElementById('calc-routes').addEventListener('click', calcAllRoutes);
 
@@ -268,6 +357,7 @@ function initMap() {
   }).addTo(map);
   routeLayer = L.featureGroup().addTo(map);
   drawRoutes();
+  onMapShown();
 }
 
 initMap();

@@ -57,24 +57,24 @@ function sampleState() {
       budget: 100000,
     },
     days: [
-      makeDay('香川→瀬戸大橋→蒜山→鳥取砂丘', 230, 'キャンプ', 3000, 500),
-      makeDay('浦富海岸→城崎→天橋立', 200, 'キャンプ'),
-      makeDay('若狭→東尋坊→金沢', 230, 'ネカフェ', 0, 500),
+      makeDay('高松→瀬戸大橋→蒜山→鳥取砂丘', 230, 'キャンプ', 3000, 500),
+      makeDay('浦富海岸→城崎温泉→天橋立', 200, 'キャンプ'),
+      makeDay('小浜(福井)→東尋坊→金沢', 230, 'ネカフェ', 0, 500),
       makeDay('白川郷→五箇山→富山', 190, 'キャンプ', 0, 500),
-      makeDay('親不知→上越→新潟', 260, 'ネカフェ'),
+      makeDay('親不知→上越(新潟)→新潟', 260, 'ネカフェ'),
       makeDay('笹川流れ→鶴岡→酒田', 230, 'キャンプ'),
-      makeDay('鳥海ブルーライン→男鹿', 200, 'キャンプ'),
+      makeDay('象潟→男鹿', 200, 'キャンプ'),
       makeDay('角館→田沢湖→盛岡', 200, 'ネカフェ'),
       makeDay('盛岡で休養日', 0, 'ネカフェ'),
-      makeDay('平泉→松島→仙台→遠刈田温泉', 250, 'キャンプ', 0, 1000),
-      makeDay('蔵王エコーライン→米沢→会津→日光', 260, 'キャンプ'),
-      makeDay('いろは坂・東照宮→東京', 150, '知人宅', 0, 1600),
-      makeDay('東京→甲府盆地→四尾連湖', 150, 'キャンプ'),
-      makeDay('身延→本栖湖', 60, 'キャンプ'),
-      makeDay('富士五湖→河口湖', 80, 'キャンプ'),
+      makeDay('平泉(岩手)→松島→仙台→遠刈田温泉', 250, 'キャンプ', 0, 1000),
+      makeDay('蔵王(宮城)→米沢→会津若松→日光', 260, 'キャンプ'),
+      makeDay('中禅寺湖・日光東照宮→東京', 150, '知人宅', 0, 1600),
+      makeDay('東京→甲府→四尾連湖', 150, 'キャンプ'),
+      makeDay('身延(山梨)→本栖湖', 60, 'キャンプ'),
+      makeDay('精進湖→河口湖', 80, 'キャンプ'),
       makeDay('朝霧高原→富士宮→名古屋', 280, '知人宅'),
       makeDay('名古屋→京都', 140, '知人宅'),
-      makeDay('京都→明石海峡大橋→淡路→香川', 250, '帰宅', 4000),
+      makeDay('京都→明石海峡大橋→淡路島→高松', 250, '帰宅', 4000),
     ],
   };
 }
@@ -174,6 +174,7 @@ function renderDays() {
     <div class="card">
       <div class="day-head">
         <strong>${i + 1}日目</strong>
+        <button type="button" class="small" data-show-day="${i}">地図で見る</button>
         <button type="button" class="small" data-delete="${i}">削除</button>
       </div>
       <div class="grid">
@@ -270,6 +271,16 @@ function updateTotals() {
     ${chart}
     <p class="note">${escapeHtml(s.vehicleName || s.vehicleType)}：満タンで約${range.toLocaleString('ja-JP')}km走れます（${state.days.length}日間）</p>
   `;
+
+  // 地図ページの上に出す小さな合計
+  document.getElementById('map-summary').innerHTML = `
+    <div class="mini-summary">
+      <div class="metric"><div class="label">${state.days.length}日間</div><div class="value">${totalKm.toLocaleString('ja-JP')}km</div></div>
+      <div class="metric"><div class="label">総費用</div><div class="value">${yen(totalCost)}</div></div>
+      <div class="metric"><div class="label">予算の残り</div>
+        <div class="value${remaining < 0 ? ' minus' : ''}">${yen(remaining)}</div></div>
+    </div>
+  `;
 }
 
 // ===== 書き出し =====
@@ -319,6 +330,7 @@ document.getElementById('days').addEventListener('input', (e) => {
   // ルートを変えたら、地図で計算した結果は古くなるので消す
   if (field === 'route') {
     day.geometry = null;
+    day.points = null;
     day.kmSource = null;
     day.minutes = null;
     redrawMap();
@@ -338,11 +350,18 @@ document.getElementById('days').addEventListener('input', (e) => {
   updateTotals();
 });
 
-// 削除ボタン
+// 日程カードのボタン（地図で見る・削除）
 document.getElementById('days').addEventListener('click', (e) => {
-  const index = e.target.dataset.delete;
-  if (index === undefined) return;
-  state.days.splice(Number(index), 1);
+  const { showDay, delete: deleteIndex } = e.target.dataset;
+
+  if (showDay !== undefined) {
+    location.hash = '#map';
+    if (typeof focusDay === 'function') focusDay(Number(showDay));
+    return;
+  }
+
+  if (deleteIndex === undefined) return;
+  state.days.splice(Number(deleteIndex), 1);
   save();
   renderDays();
   updateTotals();
@@ -382,4 +401,25 @@ function render() {
   redrawMap();
 }
 
+// ===== ページの切り替え =====
+// URLの「#map」「#plan」などで表示するページを決める
+
+const PAGES = ['map', 'plan', 'cost', 'settings'];
+
+function showPage() {
+  const hash = location.hash.slice(1);
+  const name = PAGES.includes(hash) ? hash : 'map';
+  document.querySelectorAll('.page').forEach((page) => {
+    page.classList.toggle('active', page.id === `page-${name}`);
+  });
+  document.querySelectorAll('.tabbar a').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.page === name);
+  });
+  // 隠れていた地図は、表示されたときに大きさを計算し直す必要がある
+  if (name === 'map' && typeof onMapShown === 'function') onMapShown();
+}
+
+window.addEventListener('hashchange', showPage);
+
 render();
+showPage();
