@@ -131,15 +131,21 @@ function decodePolyline(str) {
 
 // 地名の候補を最大5件もらう（Nominatim）。利用規約により1秒に1回まで
 let lastGeocodeAt = 0;
-async function geocodeCandidates(name) {
-  if (geocodeCache[name]) return geocodeCache[name];
+// near を渡すと、その地点のまわり（約150km四方）だけで探す
+async function geocodeCandidates(name, near = null) {
+  const key = near ? `${name}@${near[0].toFixed(1)},${near[1].toFixed(1)}` : name;
+  if (geocodeCache[key]) return geocodeCache[key];
 
   const wait = 1100 - (Date.now() - lastGeocodeAt);
   if (wait > 0) await sleep(wait);
   lastGeocodeAt = Date.now();
 
-  const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5'
+  let url = 'https://nominatim.openstreetmap.org/search?format=json&limit=5'
     + `&countrycodes=jp&accept-language=ja&q=${encodeURIComponent(toQuery(name))}`;
+  if (near) {
+    const [lat, lng] = near;
+    url += `&viewbox=${lng - 1.5},${lat + 1.5},${lng + 1.5},${lat - 1.5}&bounded=1`;
+  }
   const res = await fetch(url);
   if (!res.ok) throw new Error(`地点の検索に失敗しました（${res.status}）`);
   const data = await res.json();
@@ -149,7 +155,7 @@ async function geocodeCandidates(name) {
     lng: Number(d.lon),
     label: d.display_name,
   }));
-  geocodeCache[name] = candidates;
+  geocodeCache[key] = candidates;
   saveJson(GEOCODE_STORAGE, geocodeCache);
   return candidates;
 }
@@ -178,7 +184,8 @@ async function fetchRoute(coords, avoidHighways) {
     // -1 は「どれだけ離れていても、いちばん近い道路から計算する」という意味
     radiuses: coords.map(() => -1),
   };
-  if (avoidHighways) body.options = { avoid_features: ['highways'] };
+  // フェリーは使わない（遠くの地点に船で渡る、ありえないルートを防ぐ）。高速代がない日は高速も使わない
+  body.options = { avoid_features: avoidHighways ? ['highways', 'ferries'] : ['ferries'] };
 
   const res = await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car/json', {
     method: 'POST',
@@ -223,25 +230,39 @@ async function calcAllRoutes() {
     const failed = new Set();
     const warnings = [];
     let prev = null;
-    const resolved = dayPoints.map((points, i) => {
-      if (!points) return null;
+    const resolved = [];
+    for (let i = 0; i < dayPoints.length; i++) {
+      const points = dayPoints[i];
+      resolved[i] = null;
+      if (!points) continue;
       const result = [];
+      let ok = true;
       for (const name of points) {
         const candidates = geocodeCache[name] || [];
         if (!candidates.length) {
           failed.add(name);
-          return null;
+          ok = false;
+          break;
         }
-        const best = pickNearest(candidates, prev);
+        let best = pickNearest(candidates, prev);
+        // ひとつ前の地点から遠すぎるときは、前の地点のまわりだけでもう一度探す
+        if (prev && haversineKm(prev, [best.lat, best.lng]) > SUSPICIOUS_KM) {
+          setStatus(`「${name}」を近くで探し直しています…`);
+          const nearby = await geocodeCandidates(name, prev);
+          if (nearby.length) best = pickNearest(nearby, prev);
+        }
         const pos = [best.lat, best.lng];
-        if (prev && result.length && haversineKm(prev, pos) > SUSPICIOUS_KM) {
-          warnings.push(`${i + 1}日目の「${result[result.length - 1].name}→${name}」`);
+        // それでも遠すぎる場所は、間違いの可能性が高いので計算しない
+        if (prev && haversineKm(prev, pos) > SUSPICIOUS_KM) {
+          warnings.push(`${i + 1}日目の「${name}」（${best.label.split(',').slice(0, 2).join(',')}）`);
+          ok = false;
+          break;
         }
         result.push({ name, label: best.label, pos });
         prev = pos;
       }
-      return result;
-    });
+      if (ok) resolved[i] = result;
+    }
 
     // 3. 日ごとに距離を出す
     const useRoute = getOrsKey() !== '';
@@ -259,6 +280,12 @@ async function calcAllRoutes() {
         try {
           // 高速代を入れた日は高速も使う。それ以外は下道
           const r = await fetchRoute(coords, num(day.toll) === 0);
+          // 直線距離の3倍以上の道のりは、どこかの地点がおかしい可能性が高い
+          let straight = 0;
+          for (let j = 1; j < coords.length; j++) straight += haversineKm(coords[j - 1], coords[j]);
+          if (r.km > Math.max(straight * 3, straight + 50)) {
+            throw new Error(`道のり${Math.round(r.km)}kmは直線距離${Math.round(straight)}kmに比べて長すぎます。地図で地点を確認してください`);
+          }
           day.km = Math.round(r.km);
           day.minutes = r.minutes;
           day.geometry = { type: 'encoded', data: r.geometry };
@@ -291,7 +318,7 @@ async function calcAllRoutes() {
     if (!useRoute) message += 'APIキーがないので、直線距離から概算しています。';
     if (routeErrors.length) message += ` 道のりを出せず概算にした日：${routeErrors.join('、')}。`;
     if (failed.size) message += ` 見つからなかった地点：${[...failed].join('、')}。`;
-    if (warnings.length) message += ` 離れすぎている区間：${warnings.join('、')}。`;
+    if (warnings.length) message += ` 場所が離れすぎていて計算しなかった地点：${warnings.join('、')}。`;
     if (failed.size || warnings.length) message += '地名を変えるか「若狭(福井)」のように県名を付けてください。';
     setStatus(message, failed.size > 0 || warnings.length > 0 || routeErrors.length > 0);
   } catch (e) {
