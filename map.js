@@ -2,6 +2,7 @@
 
 // ===== 地図（フェーズ2） =====
 // app.js の state / save / num / escapeHtml / renderDays / updateTotals を使う
+// initMap() は main.js から呼ばれる
 
 const GEOCODE_STORAGE = 'touring-planner-geocode-v2'; // 地名→候補の保存先（キャッシュ）
 const ORS_KEY_STORAGE = 'touring-planner-ors-key';    // APIキーの保存先（この端末だけ）
@@ -10,7 +11,13 @@ const ROAD_FACTOR = 1.3;     // 直線距離から道のりを概算するとき
 const SUSPICIOUS_KM = 250;   // 隣どうしの地点がこれ以上離れていたら「地名の間違いかも」と知らせる
 
 let map = null;
-let routeLayer = null;
+let routeLayer = null;   // 日程のルート
+let spotLayer = null;    // 自分で登録したスポット（poi.js）
+let poiLayer = null;     // 周辺検索の結果（poi.js）
+let lineLayer = null;    // マイマップから取り込んだ線（poi.js）
+let trackLayer = null;   // 走った記録（tracking.js）
+let missionLayer = null; // ミッションの目的地と写真（missions.js）
+let posLayer = null;     // 現在地（tracking.js）
 let dayLayers = [];      // 日ごとのルート（「地図で見る」で使う）
 let pendingFocus = null; // 地図が表示されたらズームしたい日
 
@@ -156,6 +163,13 @@ function pickNearest(candidates, prev) {
   ));
 }
 
+// 場所がはっきりわかっている地名を登録する（スポットや自動プランの地点）
+// こうしておくと、同じ名前の別の場所に飛ばない
+function rememberPlace(name, lat, lng) {
+  geocodeCache[name] = [{ lat, lng, label: name }];
+  saveJson(GEOCODE_STORAGE, geocodeCache);
+}
+
 // 道のりを計算する（OpenRouteService）
 async function fetchRoute(coords, avoidHighways) {
   const body = { coordinates: coords.map(([lat, lng]) => [lng, lat]) };
@@ -265,7 +279,7 @@ async function calcAllRoutes() {
 
 // ----- 地図の描画 -----
 
-function drawRoutes() {
+function drawRoutes(fit = true) {
   if (!map) return;
   routeLayer.clearLayers();
   dayLayers = [];
@@ -298,7 +312,7 @@ function drawRoutes() {
     dayLayers[i] = group;
   });
 
-  if (routeLayer.getLayers().length) {
+  if (fit && routeLayer.getLayers().length) {
     map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
   }
 }
@@ -355,9 +369,13 @@ function initMap() {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       + ' | ルート: &copy; openrouteservice.org by HeiGIT',
   }).addTo(map);
+  lineLayer = L.featureGroup().addTo(map);
   routeLayer = L.featureGroup().addTo(map);
+  trackLayer = L.featureGroup().addTo(map);
+  spotLayer = L.featureGroup().addTo(map);
+  missionLayer = L.featureGroup().addTo(map);
+  poiLayer = L.featureGroup().addTo(map);
+  posLayer = L.featureGroup().addTo(map);
   drawRoutes();
   onMapShown();
 }
-
-initMap();

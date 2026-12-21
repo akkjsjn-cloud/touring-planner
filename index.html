@@ -16,7 +16,22 @@
     <!-- ===== 地図（メイン） ===== -->
     <section class="page" id="page-map">
       <div id="map"></div>
-      <div class="map-overlay top" id="map-summary"></div>
+
+      <div class="map-overlay top">
+        <div id="map-summary"></div>
+        <div id="speed-badge" class="speed-badge" hidden></div>
+      </div>
+
+      <!-- 右側のボタン -->
+      <div class="map-tools">
+        <button id="btn-track" type="button" class="tool" title="現在地を追いかける">📍</button>
+        <button id="btn-record" type="button" class="tool" title="走行を記録する">⏺️</button>
+        <button id="btn-search" type="button" class="tool" title="周辺を探す">🔍</button>
+        <button id="btn-add-spot" type="button" class="tool" title="地図をタップしてスポットを追加">📌</button>
+        <button id="btn-recenter" type="button" class="tool" title="現在地に戻る" hidden>🎯</button>
+      </div>
+      <div id="poi-menu" class="poi-menu" hidden></div>
+
       <div class="map-overlay bottom">
         <div class="overlay-card">
           <button id="calc-routes" type="button">地名から距離を計算</button>
@@ -33,6 +48,9 @@
       </div>
       <p class="note">ルートは「高松→蒜山→鳥取砂丘」のように→でつなぎます。
         同じ名前の場所がほかの県にもあるときは「若狭(福井)」のように県名を付けてください。</p>
+      <div class="buttons">
+        <button id="weather-refresh" type="button" class="small">🌤️ 天気予報を更新</button>
+      </div>
       <div id="days"></div>
     </section>
 
@@ -40,6 +58,112 @@
     <section class="page" id="page-cost">
       <h2>費用</h2>
       <div id="summary" class="card"></div>
+
+      <div class="card" id="expense-form-card">
+        <h3>出費を記録</h3>
+        <div class="grid">
+          <label>日<select id="exp-day"></select></label>
+          <label>種類<select id="exp-category"></select></label>
+          <div id="quick-plan" class="wide"></div>
+          <label>金額 (円)<input id="exp-amount" type="number" inputmode="numeric"></label>
+          <label>状態
+            <select id="exp-status"><option>確定</option><option>見込み</option></select>
+          </label>
+          <div id="fuel-fields" class="wide grid">
+            <label>給油量 (L)<input id="exp-liters" type="number" inputmode="decimal" step="0.01"></label>
+            <label>メーター (km)<input id="exp-odometer" type="number" inputmode="numeric"></label>
+            <label class="wide check"><input id="exp-full" type="checkbox" checked> 満タンにした</label>
+          </div>
+          <label class="wide">メモ<input id="exp-memo" type="text"></label>
+        </div>
+        <div class="buttons"><button id="exp-submit" type="button">記録する</button></div>
+      </div>
+
+      <div class="card">
+        <h3>予定と実際</h3>
+        <div id="comparison"></div>
+      </div>
+
+      <div class="card">
+        <h3>給油と燃費</h3>
+        <div id="fuel-stats"></div>
+      </div>
+
+      <div class="card">
+        <h3>記録した出費</h3>
+        <div id="expense-list"></div>
+      </div>
+    </section>
+
+    <!-- ===== スポットと自動プラン ===== -->
+    <section class="page" id="page-spots">
+      <h2>スポット</h2>
+
+      <div class="card">
+        <h3>スポットを追加</h3>
+        <div class="inline-form">
+          <input id="spot-name" type="text" placeholder="例：本栖湖、若狭(福井)">
+          <button id="spot-add" type="button">追加</button>
+        </div>
+        <p class="note">地図の📌ボタンを押してから地図をタップしても追加できます。周辺検索の結果からも追加できます。</p>
+        <label class="file-label">Googleマイマップから取り込む（KMLファイル）
+          <input id="kml-file" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml">
+        </label>
+      </div>
+
+      <div class="card">
+        <h3>登録したスポット</h3>
+        <div id="spot-list"></div>
+      </div>
+
+      <div class="card">
+        <h3>プランを自動で作る</h3>
+        <p class="note">登録したスポットの「行きたさ」と、設定の予算・1日に走る上限から、回るスポットと順番を自動で決めます。</p>
+        <div class="grid">
+          <label>出発地<input id="plan-start" type="text" value="高松"></label>
+          <label>到着地（空欄で出発地）<input id="plan-end" type="text"></label>
+          <label>日数<input id="plan-days" type="number" inputmode="numeric"></label>
+          <label>おもな宿<select id="plan-stay"></select></label>
+        </div>
+        <div class="buttons"><button id="plan-run" type="button">プランを作る</button></div>
+        <div id="plan-results"></div>
+      </div>
+
+      <div class="card">
+        <h3>ルート沿いの観光地</h3>
+        <p class="note">今の日程のルートから3km以内にある、有名な観光地（Wikidataに載っている場所）を探します。</p>
+        <div class="buttons"><button id="sights-search" type="button">ルート沿いを探す</button></div>
+        <div id="sight-results"></div>
+      </div>
+    </section>
+
+    <!-- ===== ミッション ===== -->
+    <section class="page" id="page-missions">
+      <div class="section-head">
+        <h2>ミッション</h2>
+        <span id="mission-badges" class="badges"></span>
+      </div>
+      <p id="mission-status" class="note"></p>
+      <div class="buttons">
+        <button id="mission-check-here" type="button" class="small">📍 今いる場所で判定</button>
+        <button id="mission-check-track" type="button" class="small">🛰️ 走った記録で判定</button>
+      </div>
+      <div id="mission-list"></div>
+
+      <div class="card">
+        <h3>ミッションを作る</h3>
+        <div class="grid">
+          <label class="wide">名前<input id="new-mission-title" type="text" placeholder="例：四国の灯台めぐり"></label>
+          <label>種類<select id="new-mission-type"></select></label>
+          <label>目標（数・km・日など）<input id="new-mission-goal" type="number" inputmode="numeric"></label>
+          <label class="wide">目的地（「、」か改行で区切る）<textarea id="new-mission-targets" rows="3"></textarea></label>
+        </div>
+        <div class="buttons">
+          <button id="new-mission-create" type="button">作る</button>
+          <button id="mission-from-spots" type="button" class="small">登録したスポットから作る</button>
+        </div>
+      </div>
+      <input id="photo-input" type="file" accept="image/*" capture="environment" hidden>
     </section>
 
     <!-- ===== 設定 ===== -->
@@ -65,10 +189,31 @@
       </div>
 
       <div class="card">
+        <h3>走行記録</h3>
+        <label>記録する間隔
+          <select id="track-interval">
+            <option value="5">5秒（細かい・電池を多く使う）</option>
+            <option value="15">15秒</option>
+            <option value="30">30秒</option>
+            <option value="60">60秒（電池を節約）</option>
+          </select>
+        </label>
+        <p id="track-count" class="note"></p>
+        <label class="file-label">GPSロガーアプリの記録を取り込む（GPXファイル）
+          <input id="gpx-file" type="file" accept=".gpx,application/gpx+xml">
+        </label>
+        <div class="buttons">
+          <button id="track-clear" type="button" class="small">走行記録を消す</button>
+        </div>
+        <p class="note">位置情報と写真は、この端末の中だけに保存されます。</p>
+      </div>
+
+      <div class="card">
         <h3>データ</h3>
         <div class="buttons">
-          <button id="export-csv" type="button">CSVで書き出す</button>
-          <button id="reset" type="button" class="danger">サンプルに戻す</button>
+          <button id="export-csv" type="button">日程をCSVで書き出す</button>
+          <button id="reset" type="button" class="danger">日程をサンプルに戻す</button>
+          <button id="wipe-all" type="button" class="danger">全部のデータを消す</button>
         </div>
         <p class="note">入力した内容はこの端末のブラウザに保存されます。</p>
       </div>
@@ -80,11 +225,27 @@
     <a href="#map" data-page="map"><span class="icon">🗺️</span>地図</a>
     <a href="#plan" data-page="plan"><span class="icon">📅</span>日程</a>
     <a href="#cost" data-page="cost"><span class="icon">💴</span>費用</a>
+    <a href="#spots" data-page="spots"><span class="icon">📌</span>スポット</a>
+    <a href="#missions" data-page="missions"><span class="icon">🏅</span>ミッション</a>
     <a href="#settings" data-page="settings"><span class="icon">⚙️</span>設定</a>
   </nav>
 
+  <!-- お知らせ・走行中のロック・写真の拡大 -->
+  <div id="toasts" class="toasts"></div>
+  <div id="moving-lock" class="moving-lock">
+    <div class="lock-banner">🔒 走行中は操作できません。止まると解除されます。</div>
+  </div>
+  <div id="photo-viewer" class="photo-viewer" hidden><img id="photo-viewer-img" alt="写真"></div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="db.js"></script>
   <script src="app.js"></script>
   <script src="map.js"></script>
+  <script src="expenses.js"></script>
+  <script src="poi.js"></script>
+  <script src="planner.js"></script>
+  <script src="tracking.js"></script>
+  <script src="missions.js"></script>
+  <script src="main.js"></script>
 </body>
 </html>
