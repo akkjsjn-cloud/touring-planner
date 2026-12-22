@@ -75,19 +75,30 @@ function makeLayer() {
 function leafletProvider(containerId) {
   const map = L.map(containerId, { minZoom: 5, maxZoom: 18 }).setView([36.2, 138.25], 5);
   // OpenStreetMapの絵には、海の上に領海や県境の線が描かれていて、広く見るとじゃまになる。
-  // そこで、広く見るときは、その線がない国土地理院の地図を使う
-  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+  // 設定で選ぶと、広く見るときだけ、その線がない国土地理院の地図を使う
+  const gsi = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
     minZoom: 5,
     maxZoom: 10,
     attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>'
       + '（Shoreline data is derived from: United States. National Imagery and Mapping Agency. "Vector Map Level 0 (VMAP0)."）',
-  }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    minZoom: 11,
+  });
+  const osm = (minZoom) => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    minZoom,
     maxZoom: 18,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       + ' | ルート: &copy; openrouteservice.org by HeiGIT',
-  }).addTo(map);
+  });
+  const osmAll = osm(5);
+  const osmNear = osm(11); // 国土地理院の地図と組み合わせるとき用
+  let shown = [];
+  function updateBaseMap() {
+    const next = state.settings.gsiWide ? [gsi, osmNear] : [osmAll];
+    if (next[0] === shown[0]) return;
+    shown.forEach((t) => t.remove());
+    next.forEach((t) => t.addTo(map));
+    shown = next;
+  }
+  updateBaseMap();
 
   function bindPopup(layer, opts) {
     if (!opts.popup) return;
@@ -148,6 +159,7 @@ function leafletProvider(containerId) {
       });
     },
     resize() { map.invalidateSize(); },
+    updateBaseMap,
   };
 }
 
@@ -271,6 +283,7 @@ function googleProvider(containerId, settings) {
     setInteraction(enabled) {
       map.setOptions({ gestureHandling: enabled ? 'greedy' : 'none', keyboardShortcuts: enabled });
     },
+    updateBaseMap() { /* Googleマップでは何もしない */ },
     resize() { /* Googleマップは自動で大きさを合わせる */ },
   };
 }
@@ -324,6 +337,7 @@ const MV = {
   onViewChange(fn) { this.provider.onViewChange(fn); },
   setInteraction(enabled) { if (this.provider) this.provider.setInteraction(enabled); },
   resize() { if (this.provider) this.provider.resize(); },
+  updateBaseMap() { this.provider.updateBaseMap(); },
 };
 
 // ----- Googleの地名検索とルート計算 -----

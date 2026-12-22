@@ -30,6 +30,7 @@ const SETTING_FIELDS = [
   { key: 'iconColor',      label: '現在地アイコンの色',  type: 'color' },
   { key: 'useActualEfficiency', label: '給油記録の実燃費で計算する', type: 'checkbox' },
   { key: 'autoSights', label: 'ルートを計算したら、おすすめの観光地を探す', type: 'checkbox' },
+  { key: 'gsiWide', label: '広く見るときは国土地理院の地図にする（海の上の線が消える。OpenStreetMapのとき）', type: 'checkbox' },
   { key: 'allowFerries', label: 'ルート計算でフェリーも使う（運賃は「観光・その他」に入れてください）', type: 'checkbox' },
 ];
 
@@ -64,6 +65,7 @@ function defaultSettings() {
     iconColor: '#2563eb',
     useActualEfficiency: false,
     autoSights: true,    // ルートの計算のあとに観光地を探すか
+    gsiWide: false,      // 広く見るときに国土地理院の地図を使うか
     allowFerries: false, // ルート計算でフェリーを使うか
     trackInterval: 15, // 走行記録の間隔（秒）
   };
@@ -402,6 +404,7 @@ function updateTotals() {
 
 // 地図があれば描き直す（地図の処理は map.js にある）
 function redrawMap() {
+  if (MV.ready) MV.updateBaseMap();
   if (typeof drawRoutes === 'function') drawRoutes(false); // 見ている場所は動かさない
 }
 
@@ -477,6 +480,7 @@ function initApp() {
     save();
     updateTotals();
     if (key === 'startDate') renderDays();
+    if (key === 'gsiWide' && MV.ready) MV.updateBaseMap();
     if ((key === 'vehicleType' || key === 'iconColor') && typeof refreshVehicleIcon === 'function') refreshVehicleIcon();
   });
 

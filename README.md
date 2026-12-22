@@ -141,7 +141,7 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 
 ## 使用しているデータ・サービス
 
-- 広く見るときの地図：[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（淡色地図）。OpenStreetMapの海の上の領海・県境の線を出さないため
+- 広く見るときの地図（設定で選んだとき）：[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（淡色地図）。OpenStreetMapの海の上の領海・県境の線を出さないため
 - 地図・周辺検索：© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors（[Overpass API](https://overpass-api.de/)）
 - 地名の検索：[Nominatim](https://nominatim.org/)（利用規約に従い1秒に1回まで、結果は端末に保存して再利用）
 - ルートの計算：© [openrouteservice.org](https://openrouteservice.org/) by HeiGIT
