@@ -170,6 +170,7 @@ async function startNavTo(targets, avoidHighways) {
   location.hash = '#map';
   if (!document.getElementById('review-panel').hidden) closeReview();
   closeSearch();
+  closeSights();
   setStatus('現在地とルートを調べています…');
   try {
     const from = await getPositionOnce();

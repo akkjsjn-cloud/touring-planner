@@ -2,7 +2,7 @@
 
 // ===== 起動 =====
 // ファイルの読み込み順（index.html）：
-//   db.js → app.js → mapview.js → map.js → expenses.js → poi.js → planner.js → tracking.js → missions.js → review.js → nav.js → hotel.js → search.js → main.js
+//   db.js → app.js → mapview.js → map.js → expenses.js → poi.js → planner.js → places.js → autoplan.js → tracking.js → missions.js → review.js → nav.js → hotel.js → search.js → sights.js → main.js
 // 各ファイルは関数を用意するだけで、ここで順番に動かし始める
 
 (async () => {
@@ -11,6 +11,7 @@
   initExpenses(); // 出費の記録（expenses.js）
   initPoi();      // 周辺検索・スポット・天気（poi.js）
   initPlanner();  // 自動プランニング（planner.js）
+  initAutoPlan(); // 書くだけで自動プラン（autoplan.js）
   initMissions(); // ミッション（missions.js）
   renderAll();
   await initTracking(); // 位置情報・走行記録（tracking.js）
@@ -18,5 +19,6 @@
   initNav();      // ナビ（nav.js）
   initHotel();    // 宿の料金検索（hotel.js）
   initSearch();   // お店・施設の検索（search.js）
+  initSights();   // ルート沿いのおすすめ観光地（sights.js）
   showPage();
 })();

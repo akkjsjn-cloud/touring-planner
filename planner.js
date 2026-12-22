@@ -23,6 +23,9 @@ let lastPlans = [];
 
 // 2地点の概算の道のり（km）
 function roadKm(a, b) {
+  // 橋やフェリーで海をわたるとき（autoplan.js）
+  const c = legCrossing(a, b);
+  if (c) return c.km;
   return haversineKm([a.lat, a.lng], [b.lat, b.lng]) * ROAD_FACTOR;
 }
 
@@ -251,21 +254,15 @@ function renderPlans(days, budgetKm, maxKm) {
       </div>`).join('')}`;
 }
 
-// 選んだプランを日程にする
-function applyPlan(index) {
-  const plan = lastPlans[index];
-  if (!plan) return;
-  if (!confirm(`${plan.type.label}プランで、今の日程を置き換えますか？`)) return;
-  const stayType = document.getElementById('plan-stay').value;
-  const roundTrip = roadKm(plan.route[0], plan.route[plan.route.length - 1]) < 1;
-
-  state.days = plan.days.map((points, i) => {
+// 日ごとの地点のリストを、日程のデータにする（autoplan.js でも使う）
+function planToDays(dayList, stayType, roundTrip) {
+  return dayList.map((points, i) => {
     const pts = points.map((p) => {
       const name = safeName(p.name);
       rememberPlace(name, p.lat, p.lng); // 同じ名前の別の場所に飛ばないように
       return { name, label: p.name, pos: [p.lat, p.lng] };
     });
-    const isLast = i === plan.days.length - 1;
+    const isLast = i === dayList.length - 1;
     const day = makeDay(
       pts.map((p) => p.name).join('→'),
       Math.round(tourKm(points)),
@@ -276,6 +273,17 @@ function applyPlan(index) {
     day.kmSource = 'estimate';
     return day;
   });
+}
+
+// 選んだプランを日程にする
+function applyPlan(index) {
+  const plan = lastPlans[index];
+  if (!plan) return;
+  if (!confirm(`${plan.type.label}プランで、今の日程を置き換えますか？`)) return;
+  const stayType = document.getElementById('plan-stay').value;
+  const roundTrip = roadKm(plan.route[0], plan.route[plan.route.length - 1]) < 1;
+
+  state.days = planToDays(plan.days, stayType, roundTrip);
   save();
   renderAll();
 

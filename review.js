@@ -106,6 +106,7 @@ function openReview() {
     const i = dayIndexOfDate(d);
     return `<option value="${d}">${d.slice(5).replace('-', '/')}${i !== null ? `（${i + 1}日目）` : ''}</option>`;
   }).join('');
+  closeSights();
   panel.hidden = false;
   document.body.classList.add('reviewing');
   if (typeof tracking !== 'undefined' && tracking) setFollow(false); // 振り返り中は現在地を追いかけない

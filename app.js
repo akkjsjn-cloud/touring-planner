@@ -29,6 +29,7 @@ const SETTING_FIELDS = [
   { key: 'maxKmPerDay',    label: '1日に走る上限 (km)',  type: 'number', step: 10 },
   { key: 'iconColor',      label: '現在地アイコンの色',  type: 'color' },
   { key: 'useActualEfficiency', label: '給油記録の実燃費で計算する', type: 'checkbox' },
+  { key: 'autoSights', label: 'ルートを計算したら、おすすめの観光地を探す', type: 'checkbox' },
   { key: 'allowFerries', label: 'ルート計算でフェリーも使う（運賃は「観光・その他」に入れてください）', type: 'checkbox' },
 ];
 
@@ -62,6 +63,7 @@ function defaultSettings() {
     maxKmPerDay: 250,
     iconColor: '#2563eb',
     useActualEfficiency: false,
+    autoSights: true,    // ルートの計算のあとに観光地を探すか
     allowFerries: false, // ルート計算でフェリーを使うか
     trackInterval: 15, // 走行記録の間隔（秒）
   };

@@ -57,12 +57,17 @@
 - 日程の「この日の泊まる場所を探す」
 
 ### 自動プランニング（フェーズ5）
+- 「四国一周」「東北 5日」「高松から東京まで」のように書くだけで、特徴の違うプランの候補を出す（日程のページ）
+  - 最短、名所めぐり、海沿い、山と絶景ロード、温泉めぐり、歴史とまちなみの中から選べる。場所を外す・逆回りにもできる
+  - 全国の名所と一周の順番は `places.js` に入れてあり、島の間は橋・トンネル・フェリーを通る距離で計算する
 - 予算と日数から逆算して、回るスポットと順番を自動で決める（オリエンテーリング問題）
   - 貪欲法で「点数÷寄り道」が大きいスポットから足し、2-optとスポットの入れ替え（局所探索）で改善
   - 「節約」「バランス」「欲張り」の3つのプランを比較
   - 「必ず行く」「ここで泊まる」に対応。1日の上限距離で日ごとに区切る
 - 選んだプランを日程にして、回るスポットをミッションにする
-- ルート沿い3km以内の有名な観光地（Wikidataに載っている場所）を探す
+- ルートを計算すると、ルートから5km以内の有名な観光地を日ごとに最大5件すすめる
+  - 有名さはWikipediaの記事がある言語の数で判断し、ルートから遠いほど点数を下げる
+  - 「この日に入れる」で、寄り道がいちばん短くなる位置に入れて計算し直す
 
 ### 位置情報とミッション（フェーズ6）
 - 現在地をリアルタイムで追いかけて地図を自動で動かす。速度に合わせて自動でズーム
@@ -103,11 +108,14 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 | `expenses.js` | 出費の記録、実燃費（フェーズ3） |
 | `poi.js` | 周辺検索、スポット、マイマップ、天気（フェーズ4） |
 | `planner.js` | 自動プランニング（フェーズ5） |
+| `places.js` | 自動プランで使う全国の名所と一周ルートのデータ |
+| `autoplan.js` | 書くだけで自動プラン |
 | `tracking.js` | 位置情報、走行記録、声かけ（フェーズ6） |
 | `missions.js` | ミッション（フェーズ6） |
 | `review.js` | 走ったルートの振り返り |
 | `nav.js` | ナビ（音声案内） |
 | `search.js` | お店・施設の検索（Google／Yahoo!） |
+| `sights.js` | ルート沿いのおすすめ観光地 |
 | `hotel.js` | 宿の料金検索（楽天トラベル） |
 | `main.js` | 起動 |
 
@@ -134,6 +142,7 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 - ルートの計算：© [openrouteservice.org](https://openrouteservice.org/) by HeiGIT
 - お店・施設の検索：[Yahoo!ローカルサーチAPI](https://developer.yahoo.co.jp/webapi/map/openlocalplatform/v1/localsearch.html)（Webサービス by Yahoo! JAPAN）、Google Places API
 - 宿の空室と料金：[楽天ウェブサービス](https://webservice.rakuten.co.jp/)（楽天トラベル空室検索API）
+- 観光地の有名さの目安：[Wikidata](https://www.wikidata.org/)（CC0）
 - 天気予報：[Open-Meteo](https://open-meteo.com/)（CC BY 4.0）
 - Googleマップを使う設定のとき：Google Maps Platform（Maps JavaScript API・Geocoding API・Routes API）
 

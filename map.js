@@ -318,6 +318,7 @@ async function routeFromHere(i) {
     day.planned = base;
     finishDayRoute(day);
     setStatus(`${state.days.indexOf(day) + 1}日目を現在地からのルートにしました（${day.km}km）。日程の「計画に戻す」で元に戻せます。${error ? `道のりを出せず概算です：${error}` : ''}`, Boolean(error));
+    suggestSightsAfterRoute([day], !error);
   } catch (e) {
     Object.assign(day, before);
     setStatus(e.message, true);
@@ -418,7 +419,9 @@ async function calcAllRoutes() {
     if (failed.size) message += ` 見つからなかった地点：${[...failed].join('、')}。`;
     if (warnings.length) message += ` 場所が離れすぎていて計算しなかった地点：${warnings.join('、')}。`;
     if (failed.size || warnings.length) message += '地名を変えるか「若狭(福井)」のように県名を付けてください。';
-    setStatus(message, failed.size > 0 || warnings.length > 0 || routeErrors.length > 0);
+    const problem = failed.size > 0 || warnings.length > 0 || routeErrors.length > 0;
+    setStatus(message, problem);
+    if (done) suggestSightsAfterRoute(state.days, !problem);
   } catch (e) {
     setStatus(e.message, true);
   } finally {

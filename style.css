@@ -507,8 +507,13 @@ body.navigating .lock-banner { top: auto; bottom: calc(130px + env(safe-area-ins
 .place-actions { display: inline-flex; gap: 14px; align-items: center; font-size: 0.85rem; }
 .place-actions .link { padding: 0; font-size: 0.85rem; }
 body.searching .map-overlay.bottom,
+body.sighting .map-overlay.bottom,
+body.sighting #map-summary,
 body.searching #map-summary { display: none; }
-#search-panel { max-height: 48%; }
+#search-panel,
+#sights-panel { max-height: 48%; }
+#sights-open { margin-top: 6px; width: 100%; background: #16a34a; }
+#sights-open[hidden] { display: none; }
 
 /* ===== 振り返り ===== */
 .review-panel {
@@ -551,3 +556,13 @@ body.reviewing .map-overlay.bottom { display: none; } /* 振り返り中は計�
 .c-food  { background: #f59e0b; }
 .c-toll  { background: #dc2626; }
 .c-other { background: #8b5cf6; }
+
+/* ===== 自動プラン ===== */
+#auto-examples { margin: 8px 0; }
+.plan-top { display: flex; gap: 12px; align-items: center; }
+.plan-shape { flex: none; width: 84px; height: 84px; background: #f3f4f6; border-radius: 8px; }
+.plan-shape polyline { fill: none; stroke: #2563eb; stroke-width: 2; stroke-linejoin: round; }
+.plan-shape circle { fill: #dc2626; }
+.plan-stats { display: flex; gap: 14px; }
+.plan-card summary { font-size: 0.85rem; color: #2563eb; cursor: pointer; padding: 6px 0; }
+.stop-chip { font-size: 0.8rem; padding: 3px 8px; margin: 2px 0; border-radius: 999px; background: #e5e7eb; color: #1f2937; }

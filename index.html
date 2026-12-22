@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ツーリングプランナー</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=20261222k">
+  <link rel="stylesheet" href="style.css?v=20261222n">
 </head>
 <body>
   <header class="topbar">
@@ -55,6 +55,18 @@
         <div id="search-credit"></div>
       </div>
 
+      <!-- ルート沿いのおすすめ観光地 -->
+      <div id="sights-panel" class="review-panel" hidden>
+        <div class="spot-title"><b>おすすめの観光地</b>
+          <select id="sights-day" aria-label="表示する日"></select><span class="spacer"></span>
+          <button id="sights-close" type="button" class="small">閉じる</button></div>
+        <p id="sights-note" class="note"></p>
+        <div id="sights-list"></div>
+        <div class="buttons"><button id="sights-retry" type="button" class="small">調べ直す</button></div>
+        <p class="note">ルートから5km以内で、Wikipediaの記事が多くの言語にある場所ほど上に出ます。
+          場所のデータ：© OpenStreetMap contributors、有名さの目安：Wikidata</p>
+      </div>
+
       <!-- ナビ -->
       <div id="nav-panel" class="nav-panel" hidden>
         <div class="nav-main">
@@ -92,6 +104,7 @@
         <div class="overlay-card">
           <button id="calc-routes" type="button">地名から距離を計算</button>
           <p id="map-status" class="note">日程のルート欄に「高松→蒜山→鳥取砂丘」のように地名を入れて、このボタンを押してください。</p>
+          <button id="sights-open" type="button" hidden></button>
         </div>
       </div>
     </section>
@@ -102,6 +115,30 @@
         <h2>日程</h2>
         <button id="add-day" type="button">＋ 日を追加</button>
       </div>
+
+      <div class="card">
+        <h3>✨ 自動でプランを作る</h3>
+        <form id="auto-form">
+          <div class="inline-form">
+            <input id="auto-text" type="text" enterkeyhint="go" aria-label="行きたい所" placeholder="例：四国一周、東北 5日、高松から東京まで">
+            <button id="auto-run" type="submit">作る</button>
+          </div>
+          <div id="auto-examples" class="search-chips">
+            <button type="button" data-trip="四国一周">四国一周</button>
+            <button type="button" data-trip="本州一周">本州一周</button>
+            <button type="button" data-trip="九州一周">九州一周</button>
+            <button type="button" data-trip="北海道一周">北海道一周</button>
+            <button type="button" data-trip="淡路島一周">淡路島一周</button>
+          </div>
+          <div class="grid">
+            <label>出発地<input id="auto-start" type="text" value="高松"></label>
+            <label>日数（空欄でおまかせ）<input id="auto-days" type="number" inputmode="numeric" min="1"></label>
+            <label>おもな宿<select id="auto-stay"></select></label>
+          </div>
+        </form>
+        <div id="auto-results"></div>
+      </div>
+
       <p class="note">ルートは「高松→蒜山→鳥取砂丘」のように→でつなぎます。
         同じ名前の場所がほかの県にもあるときは「若狭(福井)」のように県名を付けてください。</p>
       <div class="buttons">
@@ -174,8 +211,8 @@
       </div>
 
       <div class="card">
-        <h3>プランを自動で作る</h3>
-        <p class="note">登録したスポットの「行きたさ」と、設定の予算・1日に走る上限から、回るスポットと順番を自動で決めます。</p>
+        <h3>登録したスポットだけでプランを作る</h3>
+        <p class="note">行き先を書くだけのプラン作りは「日程」のページにあります。ここでは、登録したスポットの「行きたさ」と、設定の予算・1日に走る上限から、回るスポットと順番を自動で決めます。</p>
         <div class="grid">
           <label>出発地<input id="plan-start" type="text" value="高松"></label>
           <label>到着地（空欄で出発地）<input id="plan-end" type="text"></label>
@@ -188,9 +225,8 @@
 
       <div class="card">
         <h3>ルート沿いの観光地</h3>
-        <p class="note">今の日程のルートから3km以内にある、有名な観光地（Wikidataに載っている場所）を探します。</p>
+        <p class="note">今の日程のルートから5km以内にある有名な観光地を、日ごとに探して地図に出します。ルートを計算したときにも自動で出ます（設定で切り替え）。</p>
         <div class="buttons"><button id="sights-search" type="button">ルート沿いを探す</button></div>
-        <div id="sight-results"></div>
       </div>
     </section>
 
@@ -332,19 +368,22 @@
   <div id="photo-viewer" class="photo-viewer" hidden><img id="photo-viewer-img" alt="写真"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="db.js?v=20261222k"></script>
-  <script src="app.js?v=20261222k"></script>
-  <script src="mapview.js?v=20261222k"></script>
-  <script src="map.js?v=20261222k"></script>
-  <script src="expenses.js?v=20261222k"></script>
-  <script src="poi.js?v=20261222k"></script>
-  <script src="planner.js?v=20261222k"></script>
-  <script src="tracking.js?v=20261222k"></script>
-  <script src="missions.js?v=20261222k"></script>
-  <script src="review.js?v=20261222k"></script>
-  <script src="nav.js?v=20261222k"></script>
-  <script src="hotel.js?v=20261222k"></script>
-  <script src="search.js?v=20261222k"></script>
-  <script src="main.js?v=20261222k"></script>
+  <script src="db.js?v=20261222n"></script>
+  <script src="app.js?v=20261222n"></script>
+  <script src="mapview.js?v=20261222n"></script>
+  <script src="map.js?v=20261222n"></script>
+  <script src="expenses.js?v=20261222n"></script>
+  <script src="poi.js?v=20261222n"></script>
+  <script src="planner.js?v=20261222n"></script>
+  <script src="places.js?v=20261222n"></script>
+  <script src="autoplan.js?v=20261222n"></script>
+  <script src="tracking.js?v=20261222n"></script>
+  <script src="missions.js?v=20261222n"></script>
+  <script src="review.js?v=20261222n"></script>
+  <script src="nav.js?v=20261222n"></script>
+  <script src="hotel.js?v=20261222n"></script>
+  <script src="search.js?v=20261222n"></script>
+  <script src="sights.js?v=20261222n"></script>
+  <script src="main.js?v=20261222n"></script>
 </body>
 </html>

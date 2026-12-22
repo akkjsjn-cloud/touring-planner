@@ -128,6 +128,7 @@ function usesPlaceSearch(categoryKey) {
 
 async function runPoiSearch(categoryKey) {
   if (!MV.ready) return;
+  closeSights();
   if (poiLayer) poiLayer.clear(); // 前の検索のアイコンを残さない
   if (usesPlaceSearch(categoryKey)) {
     setStatus('');
@@ -163,6 +164,7 @@ async function findStayForDay(i) {
   }
   const goal = day.points[day.points.length - 1].pos;
   closeSearch();
+  closeSights();
   stayTargetDay = i;
   location.hash = '#map';
   MV.setView(goal, 12);
@@ -464,64 +466,6 @@ async function updateWeather() {
   }
 }
 
-// ----- ルート沿いの観光地（フェーズ5でも使う） -----
-
-// ルートの線の上に、だいたい every km ごとの点を取る
-function samplePoints(latlngs, everyKm) {
-  const result = [latlngs[0]];
-  let acc = 0;
-  for (let i = 1; i < latlngs.length; i++) {
-    acc += haversineKm(latlngs[i - 1], latlngs[i]);
-    if (acc >= everyKm) {
-      result.push(latlngs[i]);
-      acc = 0;
-    }
-  }
-  return result;
-}
-
-async function searchSightsAlongRoute() {
-  const button = document.getElementById('sights-search');
-  const box = document.getElementById('sight-results');
-  const lines = state.days
-    .map((d) => d.geometry && (d.geometry.type === 'encoded' ? decodePolyline(d.geometry.data) : d.geometry.data))
-    .filter((l) => l && l.length >= 2);
-  if (!lines.length) {
-    box.innerHTML = '<p class="note">先に地図で距離を計算してください。</p>';
-    return;
-  }
-  button.disabled = true;
-  box.innerHTML = '<p class="note">ルート沿いの観光地を検索中…</p>';
-  try {
-    let points = lines.flatMap((l) => samplePoints(l, 25));
-    // 問い合わせが大きくなりすぎないよう、最大30点に間引く
-    if (points.length > 30) points = points.filter((_, i) => i % Math.ceil(points.length / 30) === 0);
-    const parts = points.map(([lat, lng]) => POI_CATEGORIES.sight.filters()
-      .map((f) => `${f}(around:3000,${lat},${lng});`).join('')).join('');
-    const results = await overpass(`[out:json][timeout:60];(${parts});out center 150;`);
-
-    // 同じ名前は1つにまとめ、登録済みのスポットは外す
-    const known = new Set(state.spots.map((s) => s.name));
-    const unique = [];
-    const seen = new Set();
-    results.forEach((r) => {
-      if (r.name === '（名前なし）' || seen.has(r.name) || known.has(r.name)) return;
-      seen.add(r.name);
-      unique.push({ ...r, category: 'sight' });
-    });
-    showPoiResults(unique);
-    box.innerHTML = unique.length
-      ? `<p class="note">ルートから3km以内の有名な観光地が${unique.length}件見つかりました（地図にも表示しています）。</p>
-        ${unique.map((r, i) => `<div class="expense-row"><span class="exp-main">${escapeHtml(r.name)}</span>
-          <button type="button" class="small" data-add-poi="${i}">追加</button></div>`).join('')}`
-      : '<p class="note">見つかりませんでした。</p>';
-  } catch (e) {
-    box.innerHTML = `<p class="note minus">${escapeHtml(e.message)}</p>`;
-  } finally {
-    button.disabled = false;
-  }
-}
-
 // 検索結果の「スポットに追加」
 function addPoiAsSpot(index, button) {
   const p = lastPoiResults[index];
@@ -567,10 +511,6 @@ function initPoi() {
     e.target.value = '';
   });
   document.getElementById('weather-refresh').addEventListener('click', updateWeather);
-  document.getElementById('sights-search').addEventListener('click', searchSightsAlongRoute);
-  document.getElementById('sight-results').addEventListener('click', (e) => {
-    if (e.target.dataset.addPoi !== undefined) addPoiAsSpot(Number(e.target.dataset.addPoi), e.target);
-  });
 
   drawSpots();
   drawLines();
