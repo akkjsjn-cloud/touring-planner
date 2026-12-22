@@ -41,6 +41,7 @@ let trackPoints = [];    // 走行記録（IndexedDBにも保存）
 let lastSavedAt = 0;
 let posMarker = null;
 let liveLine = null;
+let hiddenAt = null;     // ほかのアプリに切り替えた時刻
 
 // ----- 計算 -----
 
@@ -311,6 +312,7 @@ function onPosition(pos) {
   updateMovingState(now);
   if (accuracy <= GOOD_ACCURACY_M) recordPoint(now);
   checkHighway(now);
+  if (typeof navOnPosition === 'function') navOnPosition(lat, lng, accuracy);
   if (typeof checkMissionsAt === 'function') checkMissionsAt(lat, lng, 'live');
   updateSpeedBadge();
 
@@ -353,6 +355,7 @@ function stopTracking() {
   watchId = null;
   tracking = false;
   if (recording) toggleRecording();
+  if (typeof stopNav === 'function') stopNav();
   moving = false;
   document.body.classList.remove('moving');
   setMapInteraction(true);
@@ -400,7 +403,8 @@ function toggleRecording() {
     requestWakeLock();
     toast('走行記録を始めました。iPhoneでは画面をつけたまま、このページを開いておいてください。');
   } else {
-    releaseWakeLock();
+    // ナビの案内中は、画面のスリープを止めたままにする
+    if (!(typeof isNavigating === 'function' && isNavigating())) releaseWakeLock();
     liveLine = null;
     toast('走行記録を止めました');
   }
@@ -447,9 +451,17 @@ async function importGpx(file) {
         source: 'gpx',
       };
     }).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng) && Number.isFinite(p.t));
-    await dbAddMany('track', points);
-    trackPoints.push(...points);
-    trackPoints.sort((a, b) => a.t - b.t);
+    // 同じ時間の記録が二重になると距離が増えてしまうので、GPXがある時間はGPXだけを残す
+    points.sort((a, b) => a.t - b.t);
+    let k = 0;
+    const kept = trackPoints.filter((p) => {
+      while (k < points.length - 1 && points[k + 1].t <= p.t) k++;
+      const near = Math.min(Math.abs(points[k].t - p.t), Math.abs((points[k + 1] || points[k]).t - p.t));
+      return near > 2 * 60 * 1000;
+    });
+    const merged = [...kept, ...points].sort((a, b) => a.t - b.t);
+    await dbReplaceAll('track', merged);
+    trackPoints = merged;
     drawTrack();
     updateTrackCount();
     toast(`GPXから${points.length.toLocaleString('ja-JP')}個の点を取り込みました`);
@@ -488,7 +500,16 @@ async function initTracking() {
 
   // アプリに戻ってきたとき：画面のスリープ防止をかけ直す
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && recording) requestWakeLock();
+    if (!recording) return;
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now();
+      return;
+    }
+    requestWakeLock();
+    // Googleマップなど、ほかのアプリを開いていた間は記録できない
+    const min = hiddenAt ? Math.round((Date.now() - hiddenAt) / 60000) : 0;
+    hiddenAt = null;
+    if (min >= 1) toast(`ほかのアプリを開いていた約${min}分は記録できていません。GPSロガーのGPXを取り込むと補えます。`, [], 12000);
   });
 
   try {

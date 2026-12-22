@@ -29,6 +29,7 @@ const POI_CATEGORIES = {
 
 let lastPoiResults = [];
 let addSpotMode = false;
+let stayTargetDay = null; // 「この日の泊まる場所を探す」で探している日
 
 // ----- Overpass（OpenStreetMapのデータ検索） -----
 
@@ -88,6 +89,9 @@ function bindAddPoiButtons(el) {
   el.querySelectorAll('[data-add-poi]').forEach((b) => {
     b.addEventListener('click', () => addPoiAsSpot(Number(b.dataset.addPoi), b));
   });
+  el.querySelectorAll('[data-choose-stay]').forEach((b) => {
+    b.addEventListener('click', () => chooseStayFromPoi(Number(b.dataset.chooseStay)));
+  });
 }
 
 function showPoiResults(results) {
@@ -97,7 +101,7 @@ function showPoiResults(results) {
   results.forEach((p, i) => {
     const cat = POI_CATEGORIES[p.category] || POI_CATEGORIES.sight;
     MV.emoji(poiLayer, [p.lat, p.lng], cat.icon,
-      `<b>${escapeHtml(p.name)}</b><br><small>${cat.label}</small><br>
+      `<b>${escapeHtml(p.name)}</b><br><small>${cat.label}</small>${streetViewLink([p.lat, p.lng])}${stayPriceHtml({ tags: {}, ...p }, i)}<br>
         <button type="button" class="small" data-add-poi="${i}">スポットに追加</button>`,
       bindAddPoiButtons);
   });
@@ -113,6 +117,7 @@ function searchRadius() {
 
 async function runPoiSearch(categoryKey) {
   if (!MV.ready) return;
+  stayTargetDay = null;
   document.getElementById('poi-menu').hidden = true;
   const [lat, lng] = MV.getCenter();
   const cat = POI_CATEGORIES[categoryKey];
@@ -137,6 +142,7 @@ async function findStayForDay(i) {
     return;
   }
   const goal = day.points[day.points.length - 1].pos;
+  stayTargetDay = i;
   location.hash = '#map';
   MV.setView(goal, 12);
   const keys = state.settings.vehicleType === '車' ? ['camp', 'netcafe', 'michinoeki'] : ['camp', 'netcafe'];
@@ -177,7 +183,7 @@ function drawSpots() {
   state.spots.forEach((s) => {
     MV.emoji(spotLayer, [s.lat, s.lng], s.must ? '⭐' : '📌',
       `<b>${escapeHtml(s.name)}</b>${s.category ? `<br><small>${escapeHtml(s.category)}</small>` : ''}
-        ${s.memo ? `<br>${escapeHtml(s.memo)}` : ''}<br><small>行きたさ ${'★'.repeat(s.priority)}</small>`);
+        ${s.memo ? `<br>${escapeHtml(s.memo)}` : ''}<br><small>行きたさ ${'★'.repeat(s.priority)}</small>${streetViewLink([s.lat, s.lng])}`);
   });
 }
 

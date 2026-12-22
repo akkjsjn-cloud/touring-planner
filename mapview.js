@@ -363,6 +363,14 @@ async function googleRoute(coords, avoidHighways, avoidFerries = true) {
   };
 }
 
+// ----- ストリートビュー -----
+
+// Googleマップのアプリ（なければブラウザ）で、その場所のストリートビューを開くリンク。APIキーは不要
+function streetViewLink([lat, lng]) {
+  const url = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat}%2C${lng}`;
+  return `<br><a href="${url}" target="_blank" rel="noopener">👀 ストリートビュー</a>`;
+}
+
 // ----- ナビアプリで開く -----
 
 // Googleマップ（アプリがあればアプリ）で、その日のルートを開く

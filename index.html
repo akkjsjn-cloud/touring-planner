@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ツーリングプランナー</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=20261222d">
+  <link rel="stylesheet" href="style.css?v=20261222h">
 </head>
 <body>
   <header class="topbar">
@@ -26,11 +26,46 @@
       <div class="map-tools">
         <button id="btn-track" type="button" class="tool" title="現在地を追いかける">📍</button>
         <button id="btn-record" type="button" class="tool" title="走行を記録する">⏺️</button>
+        <button id="btn-nav" type="button" class="tool" title="今日のルートを案内する">🧭</button>
         <button id="btn-search" type="button" class="tool" title="周辺を探す">🔍</button>
         <button id="btn-add-spot" type="button" class="tool" title="地図をタップしてスポットを追加">📌</button>
+        <button id="btn-review" type="button" class="tool" title="走ったルートを振り返る">📖</button>
         <button id="btn-recenter" type="button" class="tool" title="現在地に戻る" hidden>🎯</button>
       </div>
       <div id="poi-menu" class="poi-menu" hidden></div>
+
+      <!-- ナビ -->
+      <div id="nav-panel" class="nav-panel" hidden>
+        <div class="nav-main">
+          <span id="nav-arrow" class="nav-arrow"></span>
+          <span><b id="nav-distance" class="nav-distance"></b><br><span id="nav-text"></span></span>
+        </div>
+        <div id="nav-rest" class="nav-rest"></div>
+        <div class="buttons">
+          <button id="nav-voice" type="button" class="small">🔊 声あり</button>
+          <button id="nav-skip" type="button" class="small">次の経由地を飛ばす</button>
+          <button id="nav-stop" type="button" class="small danger">案内をやめる</button>
+        </div>
+      </div>
+
+      <!-- 振り返り -->
+      <div id="review-panel" class="review-panel" hidden>
+        <div class="spot-title">
+          <b>振り返り</b>
+          <select id="review-date"></select>
+          <span class="spacer"></span>
+          <button id="review-close" type="button" class="small">閉じる</button>
+        </div>
+        <div id="review-stats"></div>
+        <div class="replay">
+          <button id="replay-play" type="button" class="small">▶</button>
+          <input id="replay-range" type="range" min="0" max="0" value="0">
+          <span id="replay-label" class="note"></span>
+        </div>
+        <div id="review-stops"></div>
+        <div id="review-extra"></div>
+        <div class="buttons"><button id="review-gpx" type="button" class="small">この日の記録をGPXで書き出す</button></div>
+      </div>
 
       <div class="map-overlay bottom">
         <div class="overlay-card">
@@ -193,6 +228,14 @@
       </div>
 
       <div class="card">
+        <h3>宿の料金検索（楽天トラベル）</h3>
+        <label>アプリID（applicationId）<input id="rakuten-app-id" type="password" autocomplete="off"></label>
+        <label>アクセスキー（accessKey）<input id="rakuten-access-key" type="password" autocomplete="off"></label>
+        <p class="note">日程の宿を「ホテル」にすると、ゴールから3km以内の空室と料金を調べます。
+          楽天ウェブサービスで無料で登録できます。キーはこの端末だけに保存されます。</p>
+      </div>
+
+      <div class="card">
         <h3>ルート計算（OpenStreetMapのとき）</h3>
         <label>OpenRouteService APIキー（任意）
           <input id="ors-key" type="password" autocomplete="off">
@@ -255,15 +298,18 @@
   <div id="photo-viewer" class="photo-viewer" hidden><img id="photo-viewer-img" alt="写真"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="db.js?v=20261222d"></script>
-  <script src="app.js?v=20261222d"></script>
-  <script src="mapview.js?v=20261222d"></script>
-  <script src="map.js?v=20261222d"></script>
-  <script src="expenses.js?v=20261222d"></script>
-  <script src="poi.js?v=20261222d"></script>
-  <script src="planner.js?v=20261222d"></script>
-  <script src="tracking.js?v=20261222d"></script>
-  <script src="missions.js?v=20261222d"></script>
-  <script src="main.js?v=20261222d"></script>
+  <script src="db.js?v=20261222h"></script>
+  <script src="app.js?v=20261222h"></script>
+  <script src="mapview.js?v=20261222h"></script>
+  <script src="map.js?v=20261222h"></script>
+  <script src="expenses.js?v=20261222h"></script>
+  <script src="poi.js?v=20261222h"></script>
+  <script src="planner.js?v=20261222h"></script>
+  <script src="tracking.js?v=20261222h"></script>
+  <script src="missions.js?v=20261222h"></script>
+  <script src="review.js?v=20261222h"></script>
+  <script src="nav.js?v=20261222h"></script>
+  <script src="hotel.js?v=20261222h"></script>
+  <script src="main.js?v=20261222h"></script>
 </body>
 </html>

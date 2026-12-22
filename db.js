@@ -57,3 +57,17 @@ async function dbAddMany(storeName, items) {
     tx.onerror = () => reject(tx.error);
   });
 }
+
+// 中身を全部入れ替える。1回の処理で行うので、途中で失敗しても元のデータは消えない
+async function dbReplaceAll(storeName, items) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const os = tx.objectStore(storeName);
+    os.clear();
+    items.forEach((item) => os.put(item));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}

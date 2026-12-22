@@ -445,6 +445,69 @@ body.moving .toast button { display: none; } /* 走行中はお知らせも操�
 /* タブが6つになったので文字を少し小さく */
 .tabbar a { font-size: 0.68rem; }
 
+/* ===== ナビ ===== */
+.nav-panel {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 1002;
+  background: #075985;
+  color: #fff;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+}
+.nav-main { display: flex; align-items: center; gap: 12px; font-size: 1.05rem; font-weight: bold; }
+.nav-arrow { font-size: 2.6rem; line-height: 1; }
+.nav-distance { font-size: 1.9rem; line-height: 1.1; }
+.nav-rest { margin-top: 6px; font-size: 0.9rem; }
+.nav-panel .small { background: #0c4a6e; }
+.nav-panel .small.danger { background: #dc2626; }
+/* 案内中は、案内に関係ないものを隠す */
+body.navigating #map-summary,
+body.navigating .map-overlay.bottom,
+body.navigating .map-tools .tool:not(#btn-recenter) { display: none; }
+body.navigating .map-overlay.top { top: auto; bottom: 30px; }
+body.navigating .map-tools { top: 220px; }
+body.navigating.moving .nav-panel .buttons { display: none; } /* 走行中は案内だけを大きく見せる */
+body.navigating .lock-banner { top: auto; bottom: calc(130px + env(safe-area-inset-bottom)); }
+
+/* ===== 振り返り ===== */
+.review-panel {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 24px;
+  max-height: 58%;
+  overflow-y: auto;
+  z-index: 1001;
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+.review-panel select { width: auto; margin: 0; }
+.review-panel h4 { font-size: 0.9rem; margin: 12px 0 4px; }
+body.reviewing .map-overlay.bottom { display: none; } /* 振り返り中は計算ボタンを隠す */
+.replay { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.replay input[type="range"] { flex: 1; padding: 0; margin: 0; border: none; }
+.replay .note { margin: 0; min-width: 7em; text-align: right; }
+.stop-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #111827;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+}
+.stop-badge.small { width: 20px; height: 20px; flex: none; }
+
 /* 費用の種類ごとの色 */
 .c-fuel  { background: #2563eb; }
 .c-stay  { background: #16a34a; }

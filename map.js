@@ -243,6 +243,7 @@ async function fetchOrsRoute(coords, avoidHighways, avoidFerries) {
     km: route.summary.distance / 1000,
     minutes: Math.round(route.summary.duration / 60),
     geometry: route.geometry,
+    raw: route, // 曲がる場所などの詳しい情報（nav.js で使う）
   };
 }
 
@@ -392,7 +393,7 @@ function drawRoutes(fit = true) {
       group.add(MV.marker(routeLayer, p.pos, {
         html: `<div class="route-dot" style="border-color:${color}"></div>`,
         size: [size, size],
-        popup: `${i + 1}日目 ${escapeHtml(p.name)}<br><small>${escapeHtml(p.label)}</small>`,
+        popup: `${i + 1}日目 ${escapeHtml(p.name)}<br><small>${escapeHtml(p.label)}</small>${streetViewLink(p.pos)}`,
       }));
     });
 
@@ -447,7 +448,20 @@ function initGoogleSettings() {
   key.value = MV.google.key;
   mapId.value = MV.google.mapId;
   document.getElementById('google-save').addEventListener('click', () => {
-    saveGoogleSettings({ use: use.checked, key: key.value.trim(), mapId: mapId.value.trim() });
+    const next = { use: use.checked, key: key.value.trim(), mapId: mapId.value.trim() };
+    // 地図の種類を変えるときは、前の地図で出したルートを消す
+    // （Googleの規約で、Googleの結果をほかの地図に表示できないため）
+    if ((next.use && next.key !== '') !== MV.usingGoogle()) {
+      state.days.forEach((day) => {
+        day.geometry = null;
+        day.points = null;
+        day.minutes = null;
+      });
+      Object.keys(geocodeCache).filter((k) => k.startsWith('g:')).forEach((k) => delete geocodeCache[k]);
+      saveJson(GEOCODE_STORAGE, geocodeCache);
+      save();
+    }
+    saveGoogleSettings(next);
     location.reload(); // 地図を作り直すため、読み込み直す
   });
   document.getElementById('map-provider').textContent = MV.usingGoogle()

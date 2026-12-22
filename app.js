@@ -288,6 +288,7 @@ function renderDays() {
     <div class="card${i === today ? ' today' : ''}">
       <div class="day-head">
         <strong>${i + 1}日目${date ? ` <small>${date.slice(5).replace('-', '/')}</small>` : ''}${i === today ? ' <span class="badge">今日</span>' : ''}</strong>
+        <button type="button" class="small" data-nav="${i}">🧭 ナビ</button>
         <button type="button" class="small" data-show-day="${i}">地図</button>
         <button type="button" class="small" data-delete="${i}">削除</button>
       </div>
@@ -312,6 +313,7 @@ function renderDays() {
           <input type="number" inputmode="numeric" data-index="${i}" data-field="sight" value="${escapeHtml(day.sight)}">
         </label>
       </div>
+      <div id="hotel-${i}"></div>
       <div class="weather" id="weather-${i}">${weather}</div>
       <div class="cost" id="cost-${i}"></div>
       ${day.points ? `<div class="buttons"><button type="button" class="small" data-find-stay="${i}">この日の泊まる場所を探す</button></div>` : ''}
@@ -319,6 +321,7 @@ function renderDays() {
     </div>`;
   }).join('');
   document.getElementById('days').innerHTML = html;
+  if (typeof renderHotelBoxes === 'function') renderHotelBoxes();
 }
 
 // 合計とグラフ、各日の費用を更新する
