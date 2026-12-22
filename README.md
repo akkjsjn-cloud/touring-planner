@@ -59,6 +59,9 @@
 ### 自動プランニング（フェーズ5）
 - 「四国一周」「東北 5日」「高松から東京まで」のように書くだけで、特徴の違うプランの候補を出す（日程のページ）
   - 最短、名所めぐり、海沿い、山と絶景ロード、温泉めぐり、歴史とまちなみの中から選べる。場所を外す・逆回りにもできる
+  - Gemini APIのキーを入れると「海沿いメインで温泉に2回、初日は短め」のような自由な文でも頼める
+    - AIは希望の読み取りと候補の比較だけ。場所・距離・費用はプログラムで決め、AIの答えは使う前に確かめる
+    - 位置情報、登録したスポットの名前、出費の記録は送らない
   - 全国の名所と一周の順番は `places.js` に入れてあり、島の間は橋・トンネル・フェリーを通る距離で計算する
 - 予算と日数から逆算して、回るスポットと順番を自動で決める（オリエンテーリング問題）
   - 貪欲法で「点数÷寄り道」が大きいスポットから足し、2-optとスポットの入れ替え（局所探索）で改善
@@ -110,6 +113,7 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 | `planner.js` | 自動プランニング（フェーズ5） |
 | `places.js` | 自動プランで使う全国の名所と一周ルートのデータ |
 | `autoplan.js` | 書くだけで自動プラン |
+| `ai.js` | AI（Gemini）で希望を読み取る |
 | `tracking.js` | 位置情報、走行記録、声かけ（フェーズ6） |
 | `missions.js` | ミッション（フェーズ6） |
 | `review.js` | 走ったルートの振り返り |
@@ -143,6 +147,7 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 - お店・施設の検索：[Yahoo!ローカルサーチAPI](https://developer.yahoo.co.jp/webapi/map/openlocalplatform/v1/localsearch.html)（Webサービス by Yahoo! JAPAN）、Google Places API
 - 宿の空室と料金：[楽天ウェブサービス](https://webservice.rakuten.co.jp/)（楽天トラベル空室検索API）
 - 観光地の有名さの目安：[Wikidata](https://www.wikidata.org/)（CC0）
+- 希望の読み取り：[Gemini API](https://ai.google.dev/)（キーを入れたときだけ）
 - 天気予報：[Open-Meteo](https://open-meteo.com/)（CC BY 4.0）
 - Googleマップを使う設定のとき：Google Maps Platform（Maps JavaScript API・Geocoding API・Routes API）
 

@@ -566,3 +566,5 @@ body.reviewing .map-overlay.bottom { display: none; } /* 振り返り中は計�
 .plan-stats { display: flex; gap: 14px; }
 .plan-card summary { font-size: 0.85rem; color: #2563eb; cursor: pointer; padding: 6px 0; }
 .stop-chip { font-size: 0.8rem; padding: 3px 8px; margin: 2px 0; border-radius: 999px; background: #e5e7eb; color: #1f2937; }
+#auto-text { flex: 1; margin: 0; resize: vertical; min-height: 44px; }
+.ai-comment { font-size: 0.9rem; background: #eff6ff; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }

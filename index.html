@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ツーリングプランナー</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=20261222n">
+  <link rel="stylesheet" href="style.css?v=20261222p">
 </head>
 <body>
   <header class="topbar">
@@ -120,10 +120,12 @@
         <h3>✨ 自動でプランを作る</h3>
         <form id="auto-form">
           <div class="inline-form">
-            <input id="auto-text" type="text" enterkeyhint="go" aria-label="行きたい所" placeholder="例：四国一周、東北 5日、高松から東京まで">
+            <textarea id="auto-text" rows="2" maxlength="500" enterkeyhint="go" aria-label="行きたい所" placeholder="例：四国一周、東北 5日、高松から東京まで"></textarea>
             <button id="auto-run" type="submit">作る</button>
           </div>
+          <p id="auto-ai-note" class="note"></p>
           <div id="auto-examples" class="search-chips">
+            <button id="auto-ai-example" type="button" data-trip="海沿いメインで温泉に2回入りたい。初日は短めで、四国を5日くらい" hidden>🤖 海沿い＋温泉で四国</button>
             <button type="button" data-trip="四国一周">四国一周</button>
             <button type="button" data-trip="本州一周">本州一周</button>
             <button type="button" data-trip="九州一周">九州一周</button>
@@ -295,6 +297,17 @@
       </div>
 
       <div class="card">
+        <h3>AI（Google Gemini）</h3>
+        <label>Gemini APIキー<input id="gemini-key" type="password" autocomplete="off"></label>
+        <label>モデル<select id="gemini-model"></select></label>
+        <div class="buttons"><button id="gemini-test" type="button" class="small">使えるか試す</button></div>
+        <p id="gemini-result" class="note"></p>
+        <p class="note">自動プランで、自由な文から希望を読み取ります。18歳以上の人だけが使えます。
+          無料枠では、書いた文がGoogleの製品の改善に使われ、人が読むことがあります。名前・住所などは書かないでください。
+          位置情報、登録したスポットの名前、出費の記録は送りません。キーはこの端末だけに保存されます。</p>
+      </div>
+
+      <div class="card">
         <h3>宿の料金検索（楽天トラベル）</h3>
         <label>アプリID（applicationId）<input id="rakuten-app-id" type="password" autocomplete="off"></label>
         <label>アクセスキー（accessKey）<input id="rakuten-access-key" type="password" autocomplete="off"></label>
@@ -368,22 +381,23 @@
   <div id="photo-viewer" class="photo-viewer" hidden><img id="photo-viewer-img" alt="写真"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="db.js?v=20261222n"></script>
-  <script src="app.js?v=20261222n"></script>
-  <script src="mapview.js?v=20261222n"></script>
-  <script src="map.js?v=20261222n"></script>
-  <script src="expenses.js?v=20261222n"></script>
-  <script src="poi.js?v=20261222n"></script>
-  <script src="planner.js?v=20261222n"></script>
-  <script src="places.js?v=20261222n"></script>
-  <script src="autoplan.js?v=20261222n"></script>
-  <script src="tracking.js?v=20261222n"></script>
-  <script src="missions.js?v=20261222n"></script>
-  <script src="review.js?v=20261222n"></script>
-  <script src="nav.js?v=20261222n"></script>
-  <script src="hotel.js?v=20261222n"></script>
-  <script src="search.js?v=20261222n"></script>
-  <script src="sights.js?v=20261222n"></script>
-  <script src="main.js?v=20261222n"></script>
+  <script src="db.js?v=20261222p"></script>
+  <script src="app.js?v=20261222p"></script>
+  <script src="mapview.js?v=20261222p"></script>
+  <script src="map.js?v=20261222p"></script>
+  <script src="expenses.js?v=20261222p"></script>
+  <script src="poi.js?v=20261222p"></script>
+  <script src="planner.js?v=20261222p"></script>
+  <script src="places.js?v=20261222p"></script>
+  <script src="autoplan.js?v=20261222p"></script>
+  <script src="ai.js?v=20261222p"></script>
+  <script src="tracking.js?v=20261222p"></script>
+  <script src="missions.js?v=20261222p"></script>
+  <script src="review.js?v=20261222p"></script>
+  <script src="nav.js?v=20261222p"></script>
+  <script src="hotel.js?v=20261222p"></script>
+  <script src="search.js?v=20261222p"></script>
+  <script src="sights.js?v=20261222p"></script>
+  <script src="main.js?v=20261222p"></script>
 </body>
 </html>
