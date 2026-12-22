@@ -101,7 +101,7 @@ function showPoiResults(results) {
   results.forEach((p, i) => {
     const cat = POI_CATEGORIES[p.category] || POI_CATEGORIES.sight;
     MV.emoji(poiLayer, [p.lat, p.lng], cat.icon,
-      `<b>${escapeHtml(p.name)}</b><br><small>${cat.label}</small>${streetViewLink([p.lat, p.lng])}${stayPriceHtml({ tags: {}, ...p }, i)}<br>
+      `<b>${escapeHtml(p.name)}</b><br><small>${cat.label}</small>${streetViewLink([p.lat, p.lng], p.name)}${stayPriceHtml({ tags: {}, ...p }, i)}<br>
         <button type="button" class="small" data-add-poi="${i}">スポットに追加</button>`,
       bindAddPoiButtons);
   });
@@ -206,7 +206,7 @@ function drawSpots() {
   state.spots.forEach((s) => {
     MV.emoji(spotLayer, [s.lat, s.lng], s.must ? '⭐' : '📌',
       `<b>${escapeHtml(s.name)}</b>${s.category ? `<br><small>${escapeHtml(s.category)}</small>` : ''}
-        ${s.memo ? `<br>${escapeHtml(s.memo)}` : ''}<br><small>行きたさ ${'★'.repeat(s.priority)}</small>${streetViewLink([s.lat, s.lng])}`);
+        ${s.memo ? `<br>${escapeHtml(s.memo)}` : ''}<br><small>行きたさ ${'★'.repeat(s.priority)}</small>${streetViewLink([s.lat, s.lng], s.name)}`);
   });
 }
 

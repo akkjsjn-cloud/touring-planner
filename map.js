@@ -458,7 +458,7 @@ function drawRoutes(fit = true) {
       group.add(MV.marker(routeLayer, p.pos, {
         html: `<div class="route-dot" style="border-color:${color}"></div>`,
         size: [size, size],
-        popup: `${i + 1}日目 ${escapeHtml(p.name)}<br><small>${escapeHtml(p.label)}</small>${streetViewLink(p.pos)}`,
+        popup: `${i + 1}日目 ${escapeHtml(p.name)}<br><small>${escapeHtml(p.label)}</small>${streetViewLink(p.pos, p.name, p.label)}`,
       }));
     });
 

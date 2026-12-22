@@ -288,7 +288,7 @@ function renderSights() {
   sightLayer.clear();
   shown.forEach((g) => g.items.forEach((p, k) => {
     MV.emoji(sightLayer, [p.lat, p.lng], '📷',
-      `<b>${escapeHtml(p.name)}</b><br><small>${g.index + 1}日目・${p.kind}・ルートから${p.km}km</small>${streetViewLink([p.lat, p.lng])}<br>${sightButtons(p, g.index, k)}`,
+      `<b>${escapeHtml(p.name)}</b><br><small>${g.index + 1}日目・${p.kind}・ルートから${p.km}km</small>${streetViewLink([p.lat, p.lng], p.name)}<br>${sightButtons(p, g.index, k)}`,
       (el) => el.querySelectorAll('button').forEach((b) => b.addEventListener('click', handleSightClick)));
   }));
 }

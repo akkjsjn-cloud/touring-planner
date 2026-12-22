@@ -365,10 +365,20 @@ async function googleRoute(coords, avoidHighways, avoidFerries = true) {
 
 // ----- ストリートビュー -----
 
-// Googleマップのアプリ（なければブラウザ）で、その場所のストリートビューを開くリンク。APIキーは不要
-function streetViewLink([lat, lng]) {
-  const url = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat}%2C${lng}`;
-  return `<br><a href="${url}" target="_blank" rel="noopener">👀 ストリートビュー</a>`;
+// ストリートビューのURLは座標でしか開けず、近くに撮影した道がないと何も出ない（湖や山の上など）。
+// そこで、名前がわかる場所は、名前で検索してその場所のページ（写真とストリートビューがある）を開く。
+// 座標で開くリンクも、道の途中を見たいとき用に残す。APIキーは不要
+function streetViewLink([lat, lng], name = '', label = '') {
+  const byPos = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat}%2C${lng}`;
+  const link = (url, text) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${text}</a>`;
+  if (!name || /^（名前なし）$|^現在地$/.test(name)) return `<br>${link(byPos, '👀 ストリートビュー')}`;
+
+  // 同じ名前の別の場所が出にくいように、県名がわかれば付ける
+  const known = typeof PLACE_BY_NAME === 'undefined' ? null : PLACE_BY_NAME[name];
+  const pref = known ? known.pref : (String(label).match(/北海道|東京都|京都府|大阪府|[^\s,、\d]{2,3}県/) || [''])[0];
+  const query = toQuery(name) + (pref && !name.includes(pref) ? ` ${pref}` : '');
+  const byName = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  return `<br>${link(byName, '👀 写真・ストリートビュー')} <small>${link(byPos, '座標で開く')}</small>`;
 }
 
 // ----- ナビアプリで開く -----

@@ -381,7 +381,7 @@ function drawMissions() {
     m.targets.forEach((t) => {
       if (t.lat == null) return;
       MV.emoji(missionLayer, [t.lat, t.lng], t.done ? '✅' : '🎯',
-        `<b>${escapeHtml(t.name)}</b><br><small>${escapeHtml(m.title)}${t.done ? '（達成）' : ''}</small>${streetViewLink([t.lat, t.lng])}`);
+        `<b>${escapeHtml(t.name)}</b><br><small>${escapeHtml(m.title)}${t.done ? '（達成）' : ''}</small>${streetViewLink([t.lat, t.lng], t.name)}`);
     });
   });
   // 写真の場所
