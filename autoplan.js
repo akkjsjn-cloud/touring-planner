@@ -261,7 +261,7 @@ function splitForDays(route, maxKm, days, firstShort) {
 
 function finishPlan(theme, route, info) {
   const { maxKm, stayType } = info;
-  const days = theme.loopOnly ? null : info.days; // 「最短」は、日数に余裕があっても引き延ばさない
+  const days = theme.loopOnly || theme.only ? null : info.days; // 「最短」は、日数に余裕があっても引き延ばさない
   const s = state.settings;
   const dayList = splitForDays(route, maxKm, days, info.firstDayShort);
   let toll = 0;
@@ -296,10 +296,14 @@ function buildAutoPlans(info) {
       match: (p) => matchers.some((t) => t.match(p)), stretch: 1.25,
     });
   }
+  if (info.targetsOnly) {
+    themes.unshift({ key: 'only', label: '目的地だけ', note: '寄り道をせず、ミッションの目的地だけを回る', only: true });
+  }
   themes.forEach((theme) => {
     if (theme.loopOnly && !ring) return;
-    const matched = theme.match ? pool.filter(theme.match) : [];
-    if (!ring && matched.length < 2) return;
+    // 自分で登録したスポットは、どの候補にも出てくるようにする
+    const matched = theme.match ? pool.filter((p) => p.own || theme.match(p)) : [];
+    if (!ring && matched.length < 2 && !theme.only) return;
 
     let base = ring ? openRing(ring, start, end) : [start, end];
     must.forEach((p) => {
@@ -423,12 +427,13 @@ async function runAutoPlan() {
     let pool;
     let through = false;
     let title = trip.regions.join('・');
-    const near = (centers, km) => PLACES.filter((p) => centers.some((c) => c.isle === p.isle && haversineKm([c.lat, c.lng], [p.lat, p.lng]) <= km));
+    const all = placesWithMine(); // 名所データ＋登録したスポット
+    const near = (centers, km) => all.filter((p) => centers.some((c) => c.isle === p.isle && haversineKm([c.lat, c.lng], [p.lat, p.lng]) <= km));
 
     if (trip.regions.length) {
       const prefs = trip.regions.flatMap((r) => REGIONS[r] || (PLACE_DATA[r] ? [r] : []));
       const local = trip.regions.filter((r) => !REGIONS[r] && !PLACE_DATA[r]).flatMap((r) => RINGS[r]);
-      pool = PLACES.filter((p) => prefs.includes(p.pref) || local.includes(p));
+      pool = all.filter((p) => prefs.includes(p.pref) || local.includes(p));
       if (local.length) pool = [...new Set([...pool, ...near(local, 30)])];
     } else if (trip.rest) {
       const center = await resolvePlace(trip.rest, null);
@@ -439,7 +444,7 @@ async function runAutoPlan() {
       // 「高松から東京まで」：途中にある名所を回る
       through = true;
       const direct = roadKm(start, end);
-      pool = PLACES.filter((p) => roadKm(start, p) + roadKm(p, end) <= direct * 1.3);
+      pool = all.filter((p) => roadKm(start, p) + roadKm(p, end) <= direct * 1.3);
       title = `${start.name}から${end.name}まで`;
     } else {
       throw new Error('行き先がわかりませんでした。「四国一周」「東北 5日」「高松から東京まで」のように書いてみてください。');
@@ -449,15 +454,17 @@ async function runAutoPlan() {
     // 行きたくない場所を外す
     const avoid = trip.avoid || [];
     autoAvoid = PLACES.filter((p) => avoid.some((w) => p.pref === w.replace(/[県府都]$/, '') || (w.length >= 2 && p.name.includes(w))));
-    pool = pool.filter((p) => !autoAvoid.includes(p));
+    pool = pool.filter((p) => !autoAvoid.includes(p) && !(p.own && avoid.some((w) => p.name.includes(w))));
+    // 一周の骨組みにある場所を自分でも登録しているときは、二重に入れない
+    if (ring) pool = pool.filter((p) => !(p.own && ring.includes(p.same)));
     if (ring) ring = ring.filter((p) => !autoAvoid.includes(p));
 
     // 「必ず行く」にしたスポットが近くにあれば、どの候補にも入れる
     const must = state.spots.filter((p) => p.must).map((p) => {
       const close = pool.find((q) => haversineKm([p.lat, p.lng], [q.lat, q.lng]) < 60);
-      return close ? { name: p.name, lat: p.lat, lng: p.lng, isle: close.isle, priority: 5, tags: '' } : null;
+      return close ? { name: p.name, lat: p.lat, lng: p.lng, isle: close.isle, priority: 5, tags: spotTags(p), own: '📌' } : null;
     }).filter(Boolean);
-    const ownNames = must.map((p) => p.name);
+    const ownNames = [...state.spots, ...state.missions.flatMap((m) => m.targets)].map((s) => s.name).filter((n) => !PLACE_BY_NAME[n]); // AIには送らない名前
     must.push(...await findMustPlaces(trip.mustVisit || [], pool, notes));
     must.forEach((m) => { pool = pool.filter((p) => haversineKm([m.lat, m.lng], [p.lat, p.lng]) > 1); });
 
@@ -469,6 +476,7 @@ async function runAutoPlan() {
       firstDayShort: Boolean(trip.firstDayShort),
       mustNames: must.map((p) => p.name),
       avoid,
+      saved: matchingPlans(pool, days).map((p) => p.id),
       budget: trip.budget || num(state.settings.budget),
       title: `${title}${loop ? '一周' : ''}`,
       prefCount: new Set(pool.map((p) => p.pref)).size,
@@ -490,6 +498,42 @@ async function runAutoPlan() {
     box.innerHTML = `<p class="note minus">${escapeHtml(e.message)}</p>`;
   } finally {
     button.disabled = false;
+  }
+}
+
+// ミッションの目的地を全部回るプランの候補を出す（missions.js から呼ばれる）
+async function planFromTargets(title, targets) {
+  const box = document.getElementById('auto-results');
+  location.hash = '#plan';
+  box.innerHTML = '<p class="note">プランを考えています…</p>';
+  setTimeout(() => box.scrollIntoView({ behavior: 'smooth' }), 100);
+  const session = ++autoSession;
+  try {
+    const all = placesWithMine();
+    autoAvoid = [];
+    const must = targets.map((t) => {
+      const nearest = PLACES.reduce((x, p) => (haversineKm([t.lat, t.lng], [p.lat, p.lng]) < haversineKm([t.lat, t.lng], [x.lat, x.lng]) ? p : x));
+      return { name: t.name, lat: t.lat, lng: t.lng, isle: nearest.isle, pref: nearest.pref, priority: 5, tags: spotTags(t), own: '🎯' };
+    });
+    const pool = all.filter((p) => must.every((m) => haversineKm([m.lat, m.lng], [p.lat, p.lng]) > 1)
+      && must.some((m) => m.isle === p.isle && haversineKm([m.lat, m.lng], [p.lat, p.lng]) < 50));
+    const start = await resolvePlace(document.getElementById('auto-start').value.trim() || '高松', null);
+    if (session !== autoSession) return;
+    const daysInput = Math.round(num(document.getElementById('auto-days').value));
+    autoInfo = {
+      ring: null, pool, must, start, end: { ...start }, days: daysInput > 0 ? daysInput : null, through: false, notes: [],
+      styles: [], onsenCount: 0, firstDayShort: false, mustNames: [], avoid: [], saved: [], targetsOnly: true,
+      budget: num(state.settings.budget), title: `ミッション「${title}」`,
+      prefCount: new Set(must.map((p) => p.pref)).size,
+      maxKm: num(state.settings.maxKmPerDay) || 250,
+      stayType: document.getElementById('auto-stay').value,
+    };
+    await sleep(20);
+    autoPlans = buildAutoPlans(autoInfo);
+    renderAutoPlans();
+  } catch (e) {
+    autoPlans = [];
+    box.innerHTML = `<p class="note minus">${escapeHtml(e.message)}</p>`;
   }
 }
 
@@ -545,6 +589,11 @@ function planShape(route) {
     <circle cx="${xy[0][0]}" cy="${xy[0][1]}" r="4"/></svg>`;
 }
 
+// 自分で登録したスポットには📌、ミッションの目的地には🎯を付ける
+function stopLabel(p) {
+  return `${p.own || ''}${escapeHtml(p.name)}`;
+}
+
 function renderAutoPlans(openIndex = -1) {
   const { title, days, start, end, maxKm } = autoInfo;
   const { budget } = autoInfo;
@@ -555,13 +604,19 @@ function renderAutoPlans(openIndex = -1) {
       ${conditions ? `<br>${autoInfo.byAI ? '🤖 読み取った希望' : '条件'}：${escapeHtml(conditions)}` : ''}
       ${autoInfo.notes.map((n) => `<br><b class="minus">${escapeHtml(n)}</b>`).join('')}
       ${autoInfo.aiStatus ? `<br>${escapeHtml(autoInfo.aiStatus)}` : ''}</p>
+    ${state.plans.filter((p) => autoInfo.saved.includes(p.id)).map((p) => {
+    const st = planStats(p);
+    return `<div class="plan-card mine"><b>📁 ${escapeHtml(p.name)}</b> <span class="badge">マイプラン</span>
+        <div class="plan-stats"><b>${st.days}日</b><b>${Math.round(st.km).toLocaleString('ja-JP')}km</b><b>${yen(st.cost)}</b></div>
+        <div class="buttons"><button type="button" data-auto-saved="${escapeHtml(p.id)}">このプランを使う</button></div></div>`;
+  }).join('')}
     ${autoPlans.map((p, i) => `
       <div class="plan-card">
         <div class="plan-top">${planShape(p.route)}
           <div><b>${p.theme.label}</b>${p.best ? ' <span class="badge">AIのおすすめ</span>' : ''}<p class="note">${p.theme.note}</p>
             <div class="plan-stats"><b>${p.days.length}日</b><b>${Math.round(p.km).toLocaleString('ja-JP')}km</b><b>${yen(p.cost)}</b></div></div></div>
         ${p.comment ? `<p class="ai-comment">🤖 ${escapeHtml(p.comment)}</p>` : ''}
-        <p class="note">おもな場所：${[...p.visited].sort((a, b) => b.priority - a.priority).slice(0, 6).map((x) => escapeHtml(x.name)).join('、')}${p.visited.length > 6 ? ` ほか${p.visited.length - 6}か所` : ''}
+        <p class="note">おもな場所：${[...p.visited].sort((a, b) => Number(Boolean(b.own)) - Number(Boolean(a.own)) || b.priority - a.priority).slice(0, 6).map(stopLabel).join('、')}${p.visited.length > 6 ? ` ほか${p.visited.length - 6}か所` : ''}
           ${days && p.days.length > days ? `<br><b class="minus">${days}日には収まりません。このルートだと${p.days.length}日かかります。</b>` : ''}
           ${p.skipped ? `<br>日数に合わせて、一周の途中の${p.skipped}か所を省いて近道しています。` : ''}
           ${p.longest > maxKm * 1.1 ? `<br><b class="minus">いちばん長い日は約${Math.round(p.longest)}kmあります。</b>` : ''}
@@ -572,17 +627,24 @@ function renderAutoPlans(openIndex = -1) {
           <ol class="plan-days">${p.days.map((d) => `<li>${d.map((x, j) => {
     const r = p.route.indexOf(x);
     const removable = j > 0 && r > 0 && r < p.route.length - 1;
-    return removable ? `<button type="button" class="stop-chip" data-auto-remove="${i},${r}" aria-label="${escapeHtml(x.name)}を外す">${escapeHtml(x.name)} ×</button>` : escapeHtml(x.name);
+    return removable ? `<button type="button" class="stop-chip" data-auto-remove="${i},${r}" aria-label="${escapeHtml(x.name)}を外す">${stopLabel(x)} ×</button>` : stopLabel(x);
   }).join(' → ')} <small>（約${Math.round(tourKm(d))}km）</small></li>`).join('')}</ol></details>
         <div class="buttons">
           <button type="button" data-auto-apply="${i}">このプランにする</button>
           <button type="button" class="small" data-auto-reverse="${i}">逆回りにする</button>
+          <button type="button" class="small" data-auto-save="${i}">💾 保存だけする</button>
         </div>
       </div>`).join('')}`;
 }
 
 function handleAutoClick(e) {
-  const { autoApply, autoReverse, autoRemove } = e.target.dataset;
+  const { autoApply, autoReverse, autoRemove, autoSave, autoSaved } = e.target.dataset;
+  if (autoSaved) usePlan(autoSaved);
+  if (autoSave !== undefined) {
+    const plan = autoPlans[Number(autoSave)];
+    const name = prompt('プランの名前', `${autoInfo.title}・${plan.theme.label}`);
+    if (name) storePlan(name, autoPlanDays(plan));
+  }
   if (autoApply !== undefined) applyAutoPlan(autoPlans[Number(autoApply)]);
   if (autoReverse !== undefined) {
     const i = Number(autoReverse);
@@ -602,14 +664,10 @@ function handleAutoClick(e) {
   }
 }
 
-function applyAutoPlan(plan) {
-  if (!confirm(`「${autoInfo.title}・${plan.theme.label}」で、今の日程（${state.days.length}日分）を置き換えますか？`)) return;
-  const beforeDays = state.days;
-  const beforeFerries = state.settings.allowFerries;
-  const roundTrip = roadKm(autoInfo.start, autoInfo.end) < 1;
-
-  state.days = planToDays(plan.days, autoInfo.stayType, roundTrip);
-  state.days.forEach((day, i) => {
+// 候補を、日程のデータにする
+function autoPlanDays(plan) {
+  const days = planToDays(plan.days, autoInfo.stayType, roadKm(autoInfo.start, autoInfo.end) < 1);
+  days.forEach((day, i) => {
     // 橋を渡る日は高速代を入れる（入れないと、橋を通らないルートで計算されてしまう）
     const points = plan.days[i];
     for (let j = 1; j < points.length; j++) {
@@ -617,6 +675,16 @@ function applyAutoPlan(plan) {
       if (c) day.toll += c.toll;
     }
   });
+  return days;
+}
+
+function applyAutoPlan(plan) {
+  if (!confirm(`「${autoInfo.title}・${plan.theme.label}」で、今の日程（${state.days.length}日分）を置き換えますか？`)) return;
+  const beforeDays = state.days;
+  const beforeFerries = state.settings.allowFerries;
+
+  keepCurrentDays();
+  state.days = autoPlanDays(plan);
   if (plan.ferry) state.settings.allowFerries = true;
   save();
   renderAll();

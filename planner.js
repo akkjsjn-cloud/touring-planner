@@ -283,6 +283,7 @@ function applyPlan(index) {
   const stayType = document.getElementById('plan-stay').value;
   const roundTrip = roadKm(plan.route[0], plan.route[plan.route.length - 1]) < 1;
 
+  keepCurrentDays();
   state.days = planToDays(plan.days, stayType, roundTrip);
   save();
   renderAll();

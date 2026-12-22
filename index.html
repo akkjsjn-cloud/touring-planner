@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ツーリングプランナー</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=20261222t">
+  <link rel="stylesheet" href="style.css?v=20261222v">
 </head>
 <body>
   <header class="topbar">
@@ -141,6 +141,20 @@
         <div id="auto-results"></div>
       </div>
 
+      <div class="card">
+        <h3>📁 マイプラン</h3>
+        <form id="plan-save-form" class="inline-form">
+          <input id="plan-name" type="text" maxlength="40" aria-label="プランの名前" placeholder="今の日程に名前を付ける（例：夏の本州）">
+          <button type="submit">保存</button>
+        </form>
+        <div id="plan-list"></div>
+        <details><summary>ファイルに書き出す・読み込む（バックアップ、ほかの端末）</summary>
+          <p class="note">保存したプランと登録したスポットが入ります。知人の家などを登録しているときは、人に渡さないでください。</p>
+          <div class="buttons"><button id="library-export" type="button" class="small">書き出す</button></div>
+          <label class="file-label">読み込む<input id="library-file" type="file" accept=".json,application/json"></label>
+        </details>
+      </div>
+
       <p class="note">ルートは「高松→蒜山→鳥取砂丘」のように→でつなぎます。
         同じ名前の場所がほかの県にもあるときは「若狭(福井)」のように県名を付けてください。</p>
       <div class="buttons">
@@ -209,6 +223,7 @@
 
       <div class="card">
         <h3>登録したスポット</h3>
+        <p class="note">自動プランと、ルート沿いのおすすめ観光地にも出てきます（駐車場・給油・キャンプ場・知人の家などは除く）。</p>
         <div id="spot-list"></div>
       </div>
 
@@ -256,6 +271,7 @@
         <div class="buttons">
           <button id="new-mission-create" type="button">作る</button>
           <button id="mission-from-spots" type="button" class="small">登録したスポットから作る</button>
+          <button id="mission-from-route" type="button" class="small">今のルートから作る</button>
         </div>
       </div>
       <input id="photo-input" type="file" accept="image/*" capture="environment" hidden>
@@ -381,23 +397,24 @@
   <div id="photo-viewer" class="photo-viewer" hidden><img id="photo-viewer-img" alt="写真"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="db.js?v=20261222t"></script>
-  <script src="app.js?v=20261222t"></script>
-  <script src="mapview.js?v=20261222t"></script>
-  <script src="map.js?v=20261222t"></script>
-  <script src="expenses.js?v=20261222t"></script>
-  <script src="poi.js?v=20261222t"></script>
-  <script src="planner.js?v=20261222t"></script>
-  <script src="places.js?v=20261222t"></script>
-  <script src="autoplan.js?v=20261222t"></script>
-  <script src="ai.js?v=20261222t"></script>
-  <script src="tracking.js?v=20261222t"></script>
-  <script src="missions.js?v=20261222t"></script>
-  <script src="review.js?v=20261222t"></script>
-  <script src="nav.js?v=20261222t"></script>
-  <script src="hotel.js?v=20261222t"></script>
-  <script src="search.js?v=20261222t"></script>
-  <script src="sights.js?v=20261222t"></script>
-  <script src="main.js?v=20261222t"></script>
+  <script src="db.js?v=20261222v"></script>
+  <script src="app.js?v=20261222v"></script>
+  <script src="mapview.js?v=20261222v"></script>
+  <script src="map.js?v=20261222v"></script>
+  <script src="expenses.js?v=20261222v"></script>
+  <script src="poi.js?v=20261222v"></script>
+  <script src="planner.js?v=20261222v"></script>
+  <script src="places.js?v=20261222v"></script>
+  <script src="autoplan.js?v=20261222v"></script>
+  <script src="ai.js?v=20261222v"></script>
+  <script src="plans.js?v=20261222v"></script>
+  <script src="tracking.js?v=20261222v"></script>
+  <script src="missions.js?v=20261222v"></script>
+  <script src="review.js?v=20261222v"></script>
+  <script src="nav.js?v=20261222v"></script>
+  <script src="hotel.js?v=20261222v"></script>
+  <script src="search.js?v=20261222v"></script>
+  <script src="sights.js?v=20261222v"></script>
+  <script src="main.js?v=20261222v"></script>
 </body>
 </html>

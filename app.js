@@ -101,6 +101,7 @@ function defaultState() {
     days: sampleDays(),
     expenses: [],   // 出費の記録（フェーズ3）
     spots: [],      // 自分で登録した観光地（フェーズ4）
+    plans: [],      // 名前を付けて残したプラン（plans.js）
     lines: [],      // マイマップから取り込んだ線（フェーズ4）
     missions: null, // ミッション（フェーズ6）。null のときは最初のミッションを用意する
   };
@@ -559,6 +560,7 @@ function initApp() {
   // サンプルに戻す（日程と設定だけ。出費やミッションは残す）
   document.getElementById('reset').addEventListener('click', () => {
     if (!confirm('日程と設定を消して、サンプルに戻しますか？（出費・スポット・ミッションは残ります）')) return;
+    keepCurrentDays();
     state.days = sampleDays();
     state.settings = defaultSettings();
     save();
@@ -568,7 +570,7 @@ function initApp() {
 
   // 全部のデータを消す
   document.getElementById('wipe-all').addEventListener('click', async () => {
-    if (!confirm('出費・スポット・ミッション・走行記録・写真も含めて、全部のデータを消しますか？元に戻せません。')) return;
+    if (!confirm('保存したプラン・出費・スポット・ミッション・走行記録・写真も含めて、全部のデータを消しますか？元に戻せません。')) return;
     state = defaultState();
     save();
     try {

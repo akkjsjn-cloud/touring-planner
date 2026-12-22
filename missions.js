@@ -331,7 +331,39 @@ async function fillAlbums() {
   }
 }
 
+// 今の日程のルートの経由地から、ミッションを作る（出発地と最後のゴールは除く）
+function createMissionFromRoute() {
+  const points = state.days.flatMap((d) => d.points || []);
+  const first = points[0];
+  const last = points[points.length - 1];
+  const seen = new Set();
+  const places = points
+    .filter((p) => ![first, last].some((q) => q.name === p.name) && p.name !== '現在地' && !seen.has(p.name) && seen.add(p.name))
+    .map((p) => ({ name: p.label && safeName(p.label) === p.name ? p.label : p.name, lat: p.pos[0], lng: p.pos[1] }));
+  if (!places.length) {
+    toast('先に地図で「地名から距離を計算」を押してください');
+    return;
+  }
+  createMissionFromPlaces(`今の日程（${state.days.length}日）のスポットをめぐる`, places);
+  toast(`ルートの${places.length}か所からミッションを作りました`);
+}
+
 // ----- 表示 -----
+
+// 目的地が、何日目のルートにあるか。入っていなければ「ルートに入れる」を出す
+function targetRouteHtml(m, t) {
+  if (t.done) return '';
+  const near = whereOnRoute(t);
+  if (!near) return '';
+  if (near.on) return `<small class="on-route">🏍️ ${near.index + 1}日目</small>`;
+  return `<small>${near.index + 1}日目から${near.km < 10 ? near.km.toFixed(1) : Math.round(near.km)}km</small>
+    <button type="button" class="link" data-target-route="${m.id}:${t.id}">＋ ルートに入れる</button>`;
+}
+
+// まだ達成していない、場所がわかっている目的地
+function openTargets(m) {
+  return m.targets.filter((t) => !t.done && t.lat != null);
+}
 
 function renderMissions() {
   const box = document.getElementById('mission-list');
@@ -347,7 +379,7 @@ function renderMissions() {
         <label class="check"><input type="checkbox" data-toggle-target="${m.id}:${t.id}"${t.done ? ' checked' : ''}>
           ${escapeHtml(t.name)}</label>
         ${t.done && t.via ? `<small>${VIA_LABELS[t.via] || ''}</small>` : ''}
-        ${t.lat == null ? '<small class="minus">場所未確定</small>' : ''}
+        ${t.lat == null ? '<small class="minus">場所未確定</small>' : targetRouteHtml(m, t)}
         <button type="button" class="link" data-remove-target="${m.id}:${t.id}">×</button>
       </li>`).join('');
     return `
@@ -362,6 +394,10 @@ function renderMissions() {
         ${m.type.startsWith('distance') ? '（走行記録から計算）' : ''}</p>
       ${m.targets.length ? `<ul class="targets">${targets}</ul>` : ''}
       <div class="album" data-album="${m.id}"></div>
+      ${openTargets(m).length ? `<div class="buttons">
+        <button type="button" class="small go" data-mission-route="${m.id}">🔗 目的地をルートに入れる</button>
+        <button type="button" class="small go" data-mission-plan="${m.id}">✨ この目的地でプランを作る</button>
+      </div>` : ''}
       <div class="buttons">
         ${['spots', 'photo', 'manual'].includes(m.type) ? `<button type="button" class="small" data-add-target="${m.id}">＋ 目的地</button>` : ''}
         <button type="button" class="small" data-take-photo="${m.id}">📷 写真</button>
@@ -381,7 +417,8 @@ function drawMissions() {
     m.targets.forEach((t) => {
       if (t.lat == null) return;
       MV.emoji(missionLayer, [t.lat, t.lng], t.done ? '✅' : '🎯',
-        `<b>${escapeHtml(t.name)}</b><br><small>${escapeHtml(m.title)}${t.done ? '（達成）' : ''}</small>${streetViewLink([t.lat, t.lng], t.name)}`);
+        `<b>${escapeHtml(t.name)}</b><br><small>${escapeHtml(m.title)}${t.done ? '（達成）' : ''}</small>${streetViewLink([t.lat, t.lng], t.name)}${t.done ? '' : `<br>${targetRouteHtml(m, t)}`}`,
+        (el) => el.querySelectorAll('[data-target-route]').forEach((b) => b.addEventListener('click', () => putSpotInDays(t))));
     });
   });
   // 写真の場所
@@ -403,6 +440,23 @@ function findMission(id) {
 }
 
 async function handleMissionClick(e) {
+  const { targetRoute, missionRoute, missionPlan } = e.target.dataset;
+  if (targetRoute) {
+    const [mid, tid] = targetRoute.split(':');
+    putSpotInDays(findMission(mid).targets.find((t) => t.id === tid));
+    return;
+  }
+  if (missionRoute) {
+    e.target.disabled = true; // 続けて押されないように
+    await putPlacesInDays(openTargets(findMission(missionRoute)));
+    renderMissions();
+    return;
+  }
+  if (missionPlan) {
+    const m = findMission(missionPlan);
+    planFromTargets(m.title, openTargets(m));
+    return;
+  }
   const d = e.target.dataset;
   if (d.viewPhoto) {
     document.getElementById('photo-viewer-img').src = d.viewPhoto;
@@ -523,6 +577,7 @@ function initMissions() {
     createMissionFromPlaces('登録したスポットをめぐる', state.spots);
     toast('登録したスポットをめぐるミッションを作りました');
   });
+  document.getElementById('mission-from-route').addEventListener('click', createMissionFromRoute);
   document.getElementById('mission-check-here').addEventListener('click', checkMissionsHere);
   document.getElementById('mission-check-track').addEventListener('click', checkMissionsWithTrack);
   document.getElementById('mission-list').addEventListener('click', handleMissionClick);

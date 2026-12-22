@@ -221,6 +221,7 @@ function renderSpots() {
       <div class="spot-title">
         <b>${escapeHtml(s.name)}</b>${s.category ? ` <small>${escapeHtml(s.category)}</small>` : ''}
         <span class="spacer"></span>
+        <button type="button" class="small" data-spot-day="${s.id}">日程に入れる</button>
         <button type="button" class="small" data-spot-map="${s.id}">地図</button>
         <button type="button" class="small" data-spot-remove="${s.id}">削除</button>
       </div>
@@ -248,7 +249,8 @@ function handleSpotChange(e) {
 }
 
 function handleSpotClick(e) {
-  const { spotMap, spotRemove } = e.target.dataset;
+  const { spotMap, spotRemove, spotDay } = e.target.dataset;
+  if (spotDay) putSpotInDays(state.spots.find((x) => x.id === spotDay));
   if (spotMap) {
     const s = state.spots.find((x) => x.id === spotMap);
     location.hash = '#map';

@@ -8,6 +8,7 @@
 
 const SIGHT_CACHE = 'touring-planner-sights-v1'; // 日ごとの結果の保存先（同じルートなら調べ直さない）
 const SIGHT_RADIUS_KM = 5;
+const MY_SIGHT_KM = 10;      // 自分のスポットは、少し遠くても出す
 const SIGHTS_PER_DAY = 5;
 const SIGHT_CACHE_MAX = 60;  // 保存しておく日数の上限
 const SIGHT_CANDIDATES = 100; // 有名さを調べる件数の上限（1日あたり）
@@ -29,10 +30,13 @@ let sightCache = loadJson(SIGHT_CACHE, {});
 
 // ----- 調べる -----
 
+const lineCache = new WeakMap(); // 線を元に戻す計算を、何度もしないように
+
 function dayLine(day) {
   const g = day.geometry;
   if (!g) return null;
-  const line = g.type === 'encoded' ? decodePolyline(g.data) : g.data;
+  if (!lineCache.has(g)) lineCache.set(g, g.type === 'encoded' ? decodePolyline(g.data) : g.data);
+  const line = lineCache.get(g);
   return line && line.length >= 2 ? line : null;
 }
 
@@ -203,6 +207,7 @@ async function suggestSights(days, { open = false, cacheOnly = false } = {}) {
       } catch (e) {
         if (session !== sightSession) return;
         failed.push(state.days.indexOf(day) + 1);
+        items = []; // 調べられなくても、登録したスポットは出す
       }
     }
     if (items) sightDays.push({ day, items });
@@ -238,7 +243,22 @@ function visibleSights() {
         return !isStop;
       }).slice(0, SIGHTS_PER_DAY);
       items.forEach((p) => seen.add(`${p.name}@${p.lat.toFixed(2)},${p.lng.toFixed(2)}`));
-      return { ...s, items };
+      return { ...s, items: [...mySights(s.day, stops, seen), ...items.filter((p) => !isSpotAdded(p))] };
+    });
+}
+
+// ルートの近くにある、自分で登録したスポット（いちばん上に出す）
+function mySights(day, stops, seen) {
+  const line = dayLine(day);
+  if (!line) return [];
+  return [...sightSpots(), ...missionPlaces()]
+    .filter((s) => !seen.has(s.id) && !stops.some((q) => q.name === safeName(s.name) || haversineKm(q.pos, [s.lat, s.lng]) < 0.3))
+    .map((s) => ({ s, km: distanceToLineKm([s.lat, s.lng], line) }))
+    .filter((x) => x.km <= MY_SIGHT_KM)
+    .sort((a, b) => b.s.priority - a.s.priority || a.km - b.km)
+    .map(({ s, km }) => {
+      seen.add(s.id);
+      return { name: s.name, lat: s.lat, lng: s.lng, kind: s.mission ? `🎯 ミッション「${s.mission}」` : `📌 マイスポット${s.category ? `・${s.category}` : ''}`, km: Math.round(km * 10) / 10, article: '', mine: s.mission ? '🎯' : '📌' };
     });
 }
 
@@ -281,14 +301,14 @@ function renderSights() {
     ${g.items.length ? g.items.map((p, k) => `
       <div class="expense-row">
         <span class="exp-main"><button type="button" class="link place-name" data-sight-view="${g.index},${k}">${escapeHtml(p.name)}</button>
-          <small>${p.kind}</small><br>${sightButtons(p, g.index, k)}</span>
+          <small>${escapeHtml(p.kind)}</small><br>${sightButtons(p, g.index, k)}</span>
         <small>ルートから<br>${p.km}km</small>
       </div>`).join('') : '<p class="note">近くに有名な観光地は見つかりませんでした。</p>'}`).join('');
 
   sightLayer.clear();
   shown.forEach((g) => g.items.forEach((p, k) => {
-    MV.emoji(sightLayer, [p.lat, p.lng], '📷',
-      `<b>${escapeHtml(p.name)}</b><br><small>${g.index + 1}日目・${p.kind}・ルートから${p.km}km</small>${streetViewLink([p.lat, p.lng], p.name)}<br>${sightButtons(p, g.index, k)}`,
+    MV.emoji(sightLayer, [p.lat, p.lng], p.mine || '📷',
+      `<b>${escapeHtml(p.name)}</b><br><small>${g.index + 1}日目・${escapeHtml(p.kind)}・ルートから${p.km}km</small>${streetViewLink([p.lat, p.lng], p.name)}<br>${sightButtons(p, g.index, k)}`,
       (el) => el.querySelectorAll('button').forEach((b) => b.addEventListener('click', handleSightClick)));
   }));
 }
@@ -329,43 +349,53 @@ function bestInsertIndex(points, pos) {
   return best;
 }
 
-async function insertSight(day, p) {
-  if (day.planned) {
-    toast('この日は「現在地から」のルートになっています。日程の「計画に戻す」を押してから入れてください。');
-    return;
-  }
-  const name = safeName(p.name);
+// 場所を1日のルートに入れて、計算し直す。入れる前の内容を返す（元に戻すとき用）
+async function addPlacesToDay(day, places) {
+  if (day.planned) throw new Error(`${state.days.indexOf(day) + 1}日目は「現在地から」のルートになっています。日程の「計画に戻す」を押してから入れてください。`);
   const typed = parsePoints(day.route);
-  if (!day.points || day.points.length < 2 || typed.length < 2) {
-    toast('先に地図で距離を計算してください');
-    return;
-  }
+  if (!day.points || day.points.length < 2 || typed.length < 2) throw new Error('先に地図で距離を計算してください');
   const before = Object.fromEntries([...ROUTE_FIELDS, 'route'].map((f) => [f, day[f] ?? null]));
   const points = [...day.points];
-  points.splice(bestInsertIndex(points, [p.lat, p.lng]), 0, { name, label: p.name, pos: [p.lat, p.lng] });
+  places.forEach((p) => {
+    points.splice(bestInsertIndex(points, [p.lat, p.lng]), 0, { name: safeName(p.name), label: p.name, pos: [p.lat, p.lng] });
+  });
   // 前の日のゴールから出発する日は、ルート欄には出発地が書かれていないので、付けないままにする
   const names = points.map((q) => q.name);
   const route = (typed[0] === day.points[0].name ? names : names.slice(1)).join('→');
+  let error;
+  try {
+    error = await calcDayRoute(day, points, canCalcRoute());
+  } catch (e) {
+    Object.assign(day, before);
+    throw e;
+  }
+  day.route = route;
+  places.forEach((p) => rememberPlace(safeName(p.name), p.lat, p.lng)); // 同じ名前の別の場所に飛ばないように
+  refreshSights(day);
+  return { before, error };
+}
 
+function undoDays(changes) {
+  changes.forEach(({ day, before }) => {
+    if (!state.days.includes(day)) return;
+    Object.assign(day, before);
+    refreshSights(day);
+  });
+  afterSightChange();
+}
+
+async function insertSight(day, p) {
   toast(`「${p.name}」を入れて計算しています…`, [], 3000);
   try {
-    const error = await calcDayRoute(day, points, canCalcRoute());
+    const { before, error } = await addPlacesToDay(day, [p]);
     if (!state.days.includes(day)) return;
-    day.route = route;
-    rememberPlace(name, p.lat, p.lng); // 同じ名前の別の場所に飛ばないように
-    refreshSights(day);
     afterSightChange();
     const diff = day.km - num(before.km);
     toast(`「${p.name}」を${state.days.indexOf(day) + 1}日目に入れました（${diff >= 0 ? '+' : ''}${diff}km、合計${day.km}km）${error ? `。道のりを出せず概算です：${error}` : ''}`, [{
       label: '元に戻す',
-      onClick: () => {
-        Object.assign(day, before);
-        refreshSights(day);
-        afterSightChange();
-      },
+      onClick: () => undoDays([{ day, before }]),
     }], 10000);
   } catch (e) {
-    Object.assign(day, before);
     toast(e.message);
   }
 }
@@ -385,6 +415,7 @@ function afterSightChange() {
   updateTotals();
   drawRoutes(false);
   renderSights();
+  renderMissions(); // 目的地が何日目のルートにあるかの表示
 }
 
 function handleSightClick(e) {
