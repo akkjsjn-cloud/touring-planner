@@ -145,7 +145,7 @@ button {
   cursor: pointer;
 }
 button.danger { background: #dc2626; }
-button.small { font-size: 0.8rem; padding: 4px 10px; background: #9ca3af; }
+button.small { white-space: nowrap; flex: none; font-size: 0.8rem; padding: 4px 10px; background: #9ca3af; }
 button:disabled { opacity: 0.5; cursor: default; }
 .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 
@@ -248,7 +248,7 @@ button.link { background: none; color: #2563eb; padding: 2px 4px; font-weight: b
 .map-tools {
   position: absolute;
   right: 10px;
-  top: 100px;
+  top: 176px;
   z-index: 1000;
   display: flex;
   flex-direction: column;
@@ -268,7 +268,7 @@ button.link { background: none; color: #2563eb; padding: 2px 4px; font-weight: b
 .poi-menu {
   position: absolute;
   right: 62px;
-  top: 100px;
+  top: 176px;
   z-index: 1001;
   display: flex;
   flex-direction: column;
@@ -466,12 +466,48 @@ body.moving .toast button { display: none; } /* 走行中はお知らせも操�
 .nav-panel .small.danger { background: #dc2626; }
 /* 案内中は、案内に関係ないものを隠す */
 body.navigating #map-summary,
+body.navigating .search-form,
+body.navigating .search-chips,
 body.navigating .map-overlay.bottom,
 body.navigating .map-tools .tool:not(#btn-recenter) { display: none; }
 body.navigating .map-overlay.top { top: auto; bottom: 30px; }
 body.navigating .map-tools { top: 220px; }
 body.navigating.moving .nav-panel .buttons { display: none; } /* 走行中は案内だけを大きく見せる */
 body.navigating .lock-banner { top: auto; bottom: calc(130px + env(safe-area-inset-bottom)); }
+
+/* ===== お店・施設の検索 ===== */
+.search-form { display: flex; gap: 6px; margin-bottom: 6px; }
+.search-form input { flex: 1; margin: 0; border: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.search-chips { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 6px; padding-bottom: 2px; }
+.search-chips button {
+  flex: none;
+  font-size: 0.8rem;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.search-pin {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+  border: 2px solid #fff;
+  font-size: 0.75rem;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.place-name { padding: 0; text-align: left; font-size: 0.95rem; }
+.place-actions { display: inline-flex; gap: 14px; align-items: center; font-size: 0.85rem; }
+.place-actions .link { padding: 0; font-size: 0.85rem; }
+body.searching .map-overlay.bottom,
+body.searching #map-summary { display: none; }
+#search-panel { max-height: 48%; }
 
 /* ===== 振り返り ===== */
 .review-panel {

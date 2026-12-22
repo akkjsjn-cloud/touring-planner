@@ -240,12 +240,36 @@ function handleSpotClick(e) {
   }
 }
 
+// 候補が複数あるときは、近い順に見せて選んでもらう
+function showSpotCandidates(name, candidates) {
+  const center = MV.ready ? MV.getCenter() : null;
+  const list = center
+    ? [...candidates].sort((a, b) => haversineKm(center, [a.lat, a.lng]) - haversineKm(center, [b.lat, b.lng]))
+    : candidates;
+  const box = document.getElementById('spot-candidates');
+  box.innerHTML = `<p class="note">どの「${escapeHtml(name)}」ですか？</p>${list.map((c, k) => `
+    <div class="expense-row"><span class="exp-main">${escapeHtml(c.label)}</span>
+      <button type="button" class="small" data-candidate="${k}">選ぶ</button></div>`).join('')}`;
+  box.onclick = (e) => {
+    const k = e.target.dataset.candidate;
+    if (k !== undefined) addSpotCandidate(name, list[Number(k)]);
+  };
+}
+
+function addSpotCandidate(name, c) {
+  addSpot({ name, lat: c.lat, lng: c.lng });
+  document.getElementById('spot-name').value = '';
+  document.getElementById('spot-candidates').innerHTML = '';
+  toast(`「${name}」を追加しました（${c.label.split(',').slice(0, 3).join(',')}）`);
+}
+
 // 名前でスポットを探して追加する
 async function addSpotByName() {
   const input = document.getElementById('spot-name');
   const name = input.value.trim();
   if (!name) return;
   const button = document.getElementById('spot-add');
+  document.getElementById('spot-candidates').innerHTML = '';
   button.disabled = true;
   try {
     const candidates = await geocodeCandidates(name);
@@ -253,11 +277,11 @@ async function addSpotByName() {
       toast(`「${name}」が見つかりませんでした。「若狭(福井)」のように県名を付けてみてください。`);
       return;
     }
-    // 地図の中心にいちばん近い候補を選ぶ
-    const best = pickNearest(candidates, MV.ready ? MV.getCenter() : null);
-    addSpot({ name, lat: best.lat, lng: best.lng });
-    input.value = '';
-    toast(`「${name}」を追加しました（${best.label.split(',').slice(0, 3).join(',')}）`);
+    if (candidates.length > 1) {
+      showSpotCandidates(name, candidates);
+      return;
+    }
+    addSpotCandidate(name, candidates[0]);
   } catch (e) {
     toast(e.message);
   } finally {

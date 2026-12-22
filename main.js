@@ -2,7 +2,7 @@
 
 // ===== 起動 =====
 // ファイルの読み込み順（index.html）：
-//   db.js → app.js → mapview.js → map.js → expenses.js → poi.js → planner.js → tracking.js → missions.js → review.js → nav.js → hotel.js → main.js
+//   db.js → app.js → mapview.js → map.js → expenses.js → poi.js → planner.js → tracking.js → missions.js → review.js → nav.js → hotel.js → search.js → main.js
 // 各ファイルは関数を用意するだけで、ここで順番に動かし始める
 
 (async () => {
@@ -17,5 +17,6 @@
   initReview();   // 振り返り（review.js）。走行記録の読み込みのあと
   initNav();      // ナビ（nav.js）
   initHotel();    // 宿の料金検索（hotel.js）
+  initSearch();   // お店・施設の検索（search.js）
   showPage();
 })();

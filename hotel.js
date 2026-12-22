@@ -26,7 +26,7 @@ function safeUrl(url) {
 // ----- 楽天への問い合わせ -----
 
 // scriptタグで読み込む方法（JSONP）。ブラウザの制限で fetch が使えないときの予備
-function jsonp(url) {
+function jsonp(url, errorMessage) {
   return new Promise((resolve, reject) => {
     const name = `rakutenCallback${uid()}`;
     const s = document.createElement('script');
@@ -36,9 +36,9 @@ function jsonp(url) {
       s.remove();
       fn(value);
     };
-    const timer = setTimeout(() => finish(reject, new Error('宿の検索が時間切れになりました')), 15000);
+    const timer = setTimeout(() => finish(reject, new Error('検索が時間切れになりました。電波の状態を確認してください')), 15000);
     window[name] = (data) => finish(resolve, data);
-    s.onerror = () => finish(reject, new Error('宿を検索できませんでした。条件に合う空室がないか、アプリIDや許可したサイトの設定が違う可能性があります'));
+    s.onerror = () => finish(reject, new Error(errorMessage));
     s.referrerPolicy = 'no-referrer-when-downgrade';
     s.src = `${url}&callback=${name}`;
     document.head.appendChild(s);
@@ -53,7 +53,7 @@ async function rakutenRequest(params) {
     // 楽天は、登録したサイトからの問い合わせかを確認するので、ページのURLも送る
     res = await fetch(url, { referrerPolicy: 'no-referrer-when-downgrade' });
   } catch (e) {
-    return jsonp(url);
+    return jsonp(url, '宿を検索できませんでした。条件に合う空室がないか、アプリIDや許可したサイトの設定が違う可能性があります');
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 404) return { hotels: [] }; // 条件に合う空室なし

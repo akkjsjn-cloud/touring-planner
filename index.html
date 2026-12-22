@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ツーリングプランナー</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="style.css?v=20261222i">
+  <link rel="stylesheet" href="style.css?v=20261222j">
 </head>
 <body>
   <header class="topbar">
@@ -18,6 +18,18 @@
       <div id="map"></div>
 
       <div class="map-overlay top">
+        <form id="search-form" class="search-form">
+          <input id="place-query" type="search" enterkeyhint="search" placeholder="お店・施設を検索">
+          <button type="submit">検索</button>
+        </form>
+        <div id="search-chips" class="search-chips">
+          <button type="button" data-word="ガソリンスタンド">⛽ 給油</button>
+          <button type="button" data-word="コンビニ">🏪 コンビニ</button>
+          <button type="button" data-word="ラーメン">🍜 ラーメン</button>
+          <button type="button" data-word="道の駅">🚏 道の駅</button>
+          <button type="button" data-word="日帰り温泉">♨️ 温泉</button>
+          <button type="button" data-word="駐車場">🅿️ 駐車場</button>
+        </div>
         <div id="map-summary"></div>
         <div id="speed-badge" class="speed-badge" hidden></div>
       </div>
@@ -33,6 +45,15 @@
         <button id="btn-recenter" type="button" class="tool" title="現在地に戻る" hidden>🎯</button>
       </div>
       <div id="poi-menu" class="poi-menu" hidden></div>
+
+      <!-- お店・施設の検索結果 -->
+      <div id="search-panel" class="review-panel" hidden>
+        <div class="spot-title"><b id="search-title"></b><span class="spacer"></span>
+          <button id="search-close" type="button" class="small">閉じる</button></div>
+        <div id="search-list"></div>
+        <p class="note">結果は保存されません。残したい場所は、📌を押してから地図をタップして登録してください。</p>
+        <div id="search-credit"></div>
+      </div>
 
       <!-- ナビ -->
       <div id="nav-panel" class="nav-panel" hidden>
@@ -140,6 +161,7 @@
           <input id="spot-name" type="text" placeholder="例：本栖湖、若狭(福井)">
           <button id="spot-add" type="button">追加</button>
         </div>
+        <div id="spot-candidates"></div>
         <p class="note">地図の📌ボタンを押してから地図をタップしても追加できます。周辺検索の結果からも追加できます。</p>
         <label class="file-label">Googleマイマップから取り込む（KMLファイル）
           <input id="kml-file" type="file" accept=".kml,.kmz,application/vnd.google-earth.kml+xml">
@@ -228,6 +250,15 @@
       </div>
 
       <div class="card">
+        <h3>お店・施設の検索</h3>
+        <p class="note">Googleマップのときは上のAPIキーでGoogleを使います（「Places API (New)」も有効にしてください）。
+          OpenStreetMapのときはYahoo!を使います。</p>
+        <label>Yahoo! Client ID（アプリケーションID）
+          <input id="yahoo-app-id" type="password" autocomplete="off">
+        </label>
+      </div>
+
+      <div class="card">
         <h3>宿の料金検索（楽天トラベル）</h3>
         <label>アプリID（applicationId）<input id="rakuten-app-id" type="password" autocomplete="off"></label>
         <label>アクセスキー（accessKey）<input id="rakuten-access-key" type="password" autocomplete="off"></label>
@@ -277,6 +308,9 @@
         </div>
         <p class="note">入力した内容はこの端末のブラウザに保存されます。</p>
       </div>
+      <div id="yahoo-credit"><!-- Begin Yahoo! JAPAN Web Services Attribution Snippet -->
+<span style="margin:15px 15px 15px 15px"><a href="https://developer.yahoo.co.jp/sitemap/">Webサービス by Yahoo! JAPAN</a></span>
+<!-- End Yahoo! JAPAN Web Services Attribution Snippet --></div>
     </section>
   </main>
 
@@ -298,18 +332,19 @@
   <div id="photo-viewer" class="photo-viewer" hidden><img id="photo-viewer-img" alt="写真"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="db.js?v=20261222i"></script>
-  <script src="app.js?v=20261222i"></script>
-  <script src="mapview.js?v=20261222i"></script>
-  <script src="map.js?v=20261222i"></script>
-  <script src="expenses.js?v=20261222i"></script>
-  <script src="poi.js?v=20261222i"></script>
-  <script src="planner.js?v=20261222i"></script>
-  <script src="tracking.js?v=20261222i"></script>
-  <script src="missions.js?v=20261222i"></script>
-  <script src="review.js?v=20261222i"></script>
-  <script src="nav.js?v=20261222i"></script>
-  <script src="hotel.js?v=20261222i"></script>
-  <script src="main.js?v=20261222i"></script>
+  <script src="db.js?v=20261222j"></script>
+  <script src="app.js?v=20261222j"></script>
+  <script src="mapview.js?v=20261222j"></script>
+  <script src="map.js?v=20261222j"></script>
+  <script src="expenses.js?v=20261222j"></script>
+  <script src="poi.js?v=20261222j"></script>
+  <script src="planner.js?v=20261222j"></script>
+  <script src="tracking.js?v=20261222j"></script>
+  <script src="missions.js?v=20261222j"></script>
+  <script src="review.js?v=20261222j"></script>
+  <script src="nav.js?v=20261222j"></script>
+  <script src="hotel.js?v=20261222j"></script>
+  <script src="search.js?v=20261222j"></script>
+  <script src="main.js?v=20261222j"></script>
 </body>
 </html>

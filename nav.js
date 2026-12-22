@@ -148,13 +148,18 @@ async function startNav(dayIndex) {
     ], 15000);
     return;
   }
+  if (getOrsKey() && (!day.points || day.points.length < 2)) {
+    toast('先に地図の「地名から距離を計算」を押してください');
+    return;
+  }
+  await startNavTo(day.points ? day.points.slice(1) : [], num(day.toll) === 0);
+}
+
+// 現在地から targets を順番に回る案内を始める
+async function startNavTo(targets, avoidHighways) {
   if (!MV.ready || !navLayer) return;
   if (!getOrsKey()) {
     toast('ナビには、設定の「OpenRouteService APIキー」が必要です');
-    return;
-  }
-  if (!day.points || day.points.length < 2) {
-    toast('先に地図の「地名から距離を計算」を押してください');
     return;
   }
 
@@ -164,15 +169,14 @@ async function startNav(dayIndex) {
   speak('ルートを計算します');
   location.hash = '#map';
   if (!document.getElementById('review-panel').hidden) closeReview();
+  closeSearch();
   setStatus('現在地とルートを調べています…');
   try {
     const from = await getPositionOnce();
-    const targets = day.points.slice(1);
-    const avoidHighways = num(day.toll) === 0;
     const route = await fetchNavRoute(from, targets, avoidHighways);
     if (session !== navSession) return; // 待っている間にやめた
     nav = {
-      dayIndex, targets, avoidHighways, route,
+      targets, avoidHighways, route,
       along: 0, offCount: 0, rerouting: false, lastReroute: Date.now(), lastFixAt: Date.now(),
       timer: setInterval(checkNavGps, 5000),
     };

@@ -23,6 +23,11 @@
 - 日程の「📍 現在地からルートを出す」で、その日だけ現在地を出発地にして計算できる（「計画に戻す」で元に戻る）
 - 日程の各日に「Googleマップで開く」「Appleマップで開く」リンク
 
+### お店・施設の検索
+- 地図の検索欄から探す。Googleマップのときは Google Places API、OpenStreetMapのときは Yahoo!ローカルサーチAPI
+- 規約に合わせて、検索結果はその場で表示するだけで保存しない
+- スポットの登録は、名前から候補を選ぶか、地図をタップして行う
+
 ### 宿の料金とストリートビュー
 - 宿を「ホテル」にすると、ゴールから3km以内の空室と料金を楽天トラベルから自動で調べ、選ぶと宿代に入る
 - キャンプ場・ネカフェは料金のAPIがないため、公式サイトなどを開いて自分で入力する
@@ -101,6 +106,7 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 | `missions.js` | ミッション（フェーズ6） |
 | `review.js` | 走ったルートの振り返り |
 | `nav.js` | ナビ（音声案内） |
+| `search.js` | お店・施設の検索（Google／Yahoo!） |
 | `hotel.js` | 宿の料金検索（楽天トラベル） |
 | `main.js` | 起動 |
 
@@ -125,6 +131,7 @@ GitHub Pagesで公開すると、iPhoneのSafariで「ホーム画面に追加�
 - 地図・周辺検索：© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors（[Overpass API](https://overpass-api.de/)）
 - 地名の検索：[Nominatim](https://nominatim.org/)（利用規約に従い1秒に1回まで、結果は端末に保存して再利用）
 - ルートの計算：© [openrouteservice.org](https://openrouteservice.org/) by HeiGIT
+- お店・施設の検索：[Yahoo!ローカルサーチAPI](https://developer.yahoo.co.jp/webapi/map/openlocalplatform/v1/localsearch.html)（Webサービス by Yahoo! JAPAN）、Google Places API
 - 宿の空室と料金：[楽天ウェブサービス](https://webservice.rakuten.co.jp/)（楽天トラベル空室検索API）
 - 天気予報：[Open-Meteo](https://open-meteo.com/)（CC BY 4.0）
 - Googleマップを使う設定のとき：Google Maps Platform（Maps JavaScript API・Geocoding API・Routes API）
