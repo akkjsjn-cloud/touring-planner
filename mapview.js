@@ -26,6 +26,26 @@ function saveGoogleSettings(value) {
   }
 }
 
+// ----- 最後に見ていた場所 -----
+// 開き直したときに、同じ場所から始められるように覚えておく（この端末だけ）
+
+const LAST_VIEW_KEY = 'touring-planner-view'; // { pos, zoom }
+
+function loadLastView() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_VIEW_KEY) || 'null');
+    return v && Number.isFinite(v.pos[0]) && Number.isFinite(v.pos[1]) && Number.isFinite(v.zoom) ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveLastView(pos, zoom) {
+  try {
+    localStorage.setItem(LAST_VIEW_KEY, JSON.stringify({ pos: pos.map((v) => Number(v.toFixed(5))), zoom }));
+  } catch (e) { /* 覚えられなくても困らない */ }
+}
+
 // ----- 共通のレイヤー（地図上の「グループ」） -----
 // 中身（マーカーや線）の追加・全部消す・範囲の計算は、どちらの地図でも同じ
 
@@ -53,8 +73,17 @@ function makeLayer() {
 // ----- OpenStreetMap（Leaflet） -----
 
 function leafletProvider(containerId) {
-  const map = L.map(containerId).setView([36.2, 138.25], 5);
+  const map = L.map(containerId, { minZoom: 5, maxZoom: 18 }).setView([36.2, 138.25], 5);
+  // OpenStreetMapの絵には、海の上に領海や県境の線が描かれていて、広く見るとじゃまになる。
+  // そこで、広く見るときは、その線がない国土地理院の地図を使う
+  L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+    minZoom: 5,
+    maxZoom: 10,
+    attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>'
+      + '（Shoreline data is derived from: United States. National Imagery and Mapping Agency. "Vector Map Level 0 (VMAP0)."）',
+  }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    minZoom: 11,
     maxZoom: 18,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       + ' | ルート: &copy; openrouteservice.org by HeiGIT',
@@ -112,6 +141,7 @@ function leafletProvider(containerId) {
     getZoom() { return map.getZoom(); },
     onClick(fn) { map.on('click', (e) => fn(e.latlng.lat, e.latlng.lng)); },
     onUserDrag(fn) { map.on('dragstart', fn); },
+    onViewChange(fn) { map.on('moveend', fn); },
     setInteraction(enabled) {
       ['dragging', 'touchZoom', 'doubleClickZoom', 'scrollWheelZoom', 'boxZoom', 'keyboard'].forEach((h) => {
         if (map[h]) map[h][enabled ? 'enable' : 'disable']();
@@ -237,6 +267,7 @@ function googleProvider(containerId, settings) {
     getZoom() { return map.getZoom(); },
     onClick(fn) { map.addListener('click', (e) => fn(e.latLng.lat(), e.latLng.lng())); },
     onUserDrag(fn) { map.addListener('dragstart', fn); },
+    onViewChange(fn) { map.addListener('idle', fn); },
     setInteraction(enabled) {
       map.setOptions({ gestureHandling: enabled ? 'greedy' : 'none', keyboardShortcuts: enabled });
     },
@@ -290,6 +321,7 @@ const MV = {
   getZoom() { return this.provider.getZoom(); },
   onClick(fn) { this.provider.onClick(fn); },
   onUserDrag(fn) { this.provider.onUserDrag(fn); },
+  onViewChange(fn) { this.provider.onViewChange(fn); },
   setInteraction(enabled) { if (this.provider) this.provider.setInteraction(enabled); },
   resize() { if (this.provider) this.provider.resize(); },
 };

@@ -286,6 +286,7 @@ function applyPlan(index) {
   state.days = planToDays(plan.days, stayType, roundTrip);
   save();
   renderAll();
+  showWholeRoute();
 
   // 回るスポットをミッションにする
   if (typeof createMissionFromPlaces === 'function' && plan.visited.length) {

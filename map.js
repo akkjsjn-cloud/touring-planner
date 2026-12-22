@@ -20,6 +20,8 @@ let trackLayer = null;   // 走った記録（tracking.js）
 let missionLayer = null; // ミッションの目的地と写真（missions.js）
 let posLayer = null;     // 現在地（tracking.js）
 let dayLayers = [];      // 日ごとのルート（「地図で見る」で使う）
+let wholeRouteSoon = false; // 次に地図を開いたとき、ルート全体を見せるか
+let firstViewDone = false; // 開いたときの最初の場所を決めたか
 let pendingFocus = null; // 地図が表示されたらズームしたい日
 
 // ----- 保存まわり -----
@@ -497,10 +499,38 @@ function applyFocus() {
   }
 }
 
+// 日程を作り直したときに、ルート全体を見せる。地図が隠れていれば、次に開いたときにする
+function showWholeRoute() {
+  if (!MV.ready) return;
+  wholeRouteSoon = !document.getElementById('map').offsetWidth;
+  if (!wholeRouteSoon && !routeLayer.isEmpty()) MV.fitLayers([routeLayer]);
+}
+
+// 開いたときに、最初に見せる場所を決める。
+// 前に見ていた場所 → 今日（旅の間）か1日目のルート の順。
+// 全部の日を入れると、本州一周のような輪のルートでは真ん中の海が出てしまうため、1日分だけにする。
+// 地図が隠れている間は大きさがわからないので、地図のページが出たときに1回だけ動かす
+function showFirstView() {
+  if (firstViewDone || !document.getElementById('map').offsetWidth) return;
+  firstViewDone = true;
+  const last = loadLastView();
+  if (last) {
+    MV.setView(last.pos, last.zoom);
+  } else {
+    const layer = dayLayers[todayIndex()] || dayLayers.find(Boolean);
+    if (layer) MV.fitLayers([layer], 40);
+  }
+  MV.onViewChange(() => {
+    if (document.getElementById('map').offsetWidth) saveLastView(MV.getCenter(), MV.getZoom());
+  });
+}
+
 // 地図のページが表示されたとき（app.js から呼ばれる）
 function onMapShown() {
   if (!MV.ready) return;
   MV.resize(); // 隠れていた間の大きさを計算し直す
+  showFirstView();
+  if (wholeRouteSoon) showWholeRoute();
   applyFocus();
 }
 
@@ -568,6 +598,6 @@ async function initMap() {
   missionLayer = MV.layer();
   poiLayer = MV.layer();
   posLayer = MV.layer();
-  drawRoutes();
+  drawRoutes(false);
   onMapShown();
 }

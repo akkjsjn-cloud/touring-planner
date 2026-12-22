@@ -402,7 +402,7 @@ function updateTotals() {
 
 // 地図があれば描き直す（地図の処理は map.js にある）
 function redrawMap() {
-  if (typeof drawRoutes === 'function') drawRoutes();
+  if (typeof drawRoutes === 'function') drawRoutes(false); // 見ている場所は動かさない
 }
 
 // 全部を描き直す
@@ -559,6 +559,7 @@ function initApp() {
     state.settings = defaultSettings();
     save();
     renderAll();
+    showWholeRoute();
   });
 
   // 全部のデータを消す

@@ -620,6 +620,7 @@ function applyAutoPlan(plan) {
   if (plan.ferry) state.settings.allowFerries = true;
   save();
   renderAll();
+  showWholeRoute();
   toast(`日程を${state.days.length}日分作りました。${plan.ferry ? 'フェリーに乗るので、設定の「フェリーも使う」をオンにしました。' : ''}`, [
     { label: '道のりを計算', onClick: () => { location.hash = '#map'; calcAllRoutes(); } },
     { label: 'ミッションも作る', onClick: () => createMissionFromPlaces(`${autoInfo.title}・${plan.theme.label}`, plan.visited) },
