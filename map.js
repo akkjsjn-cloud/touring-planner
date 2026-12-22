@@ -139,7 +139,18 @@ function cacheKey(name, near = null) {
   return prefix + (near ? `${name}@${near[0].toFixed(1)},${near[1].toFixed(1)}` : name);
 }
 
+// 位置がわかっている場所（登録したスポットと、自動プランの名所データ）。
+// 検索すると同じ名前の別の場所になることがあるので、こちらを先に使う
+function knownPlace(name) {
+  const spot = state.spots.find((s) => safeName(s.name) === name);
+  if (spot) return { lat: spot.lat, lng: spot.lng, label: spot.name };
+  const place = PLACE_BY_NAME[name] || PLACES.find((p) => safeName(p.name) === name);
+  return place ? { lat: place.lat, lng: place.lng, label: `${place.name}, ${place.pref}` } : null;
+}
+
 function cachedCandidates(name) {
+  const known = knownPlace(name);
+  if (known) return [known];
   return geocodeCache[cacheKey(name)] || [];
 }
 
@@ -147,6 +158,8 @@ function cachedCandidates(name) {
 // near を渡すと、その地点のまわり（約150km四方）で探す
 let lastGeocodeAt = 0;
 async function geocodeCandidates(name, near = null) {
+  const known = near ? null : knownPlace(name); // near のときは、近くの別の場所を探している
+  if (known) return [known];
   const key = cacheKey(name, near);
   if (geocodeCache[key]) return geocodeCache[key];
 
@@ -362,6 +375,7 @@ async function calcAllRoutes() {
     const failed = new Set();
     const warnings = [];
     let prev = null;
+    let missed = 0; // 続けて決められなかった地点の数
     const resolved = [];
     for (let i = 0; i < dayPoints.length; i++) {
       const points = dayPoints[i];
@@ -373,25 +387,31 @@ async function calcAllRoutes() {
         const candidates = cachedCandidates(name);
         if (!candidates.length) {
           failed.add(name);
+          missed++;
           ok = false;
           break;
         }
         let best = pickNearest(candidates, prev);
+        // 途中の地点を決められなかったときは、そのぶん離れていてもよいことにする
+        // （そうしないと、1か所の間違いで、その先の日が全部計算できなくなる）
+        const limitKm = SUSPICIOUS_KM * (missed + 1);
         // ひとつ前の地点から遠すぎるときは、前の地点のまわりだけでもう一度探す
-        if (prev && haversineKm(prev, [best.lat, best.lng]) > SUSPICIOUS_KM) {
+        if (prev && haversineKm(prev, [best.lat, best.lng]) > limitKm) {
           setStatus(`「${name}」を近くで探し直しています…`);
           const nearby = await geocodeCandidates(name, prev);
           if (nearby.length) best = pickNearest(nearby, prev);
         }
         const pos = [best.lat, best.lng];
         // それでも遠すぎる場所は、間違いの可能性が高いので計算しない
-        if (prev && haversineKm(prev, pos) > SUSPICIOUS_KM) {
+        if (prev && haversineKm(prev, pos) > limitKm) {
+          missed++;
           warnings.push(`${i + 1}日目の「${name}」（${best.label.split(',').slice(0, 2).join(',')}）`);
           ok = false;
           break;
         }
         result.push({ name, label: best.label, pos });
         prev = pos;
+        missed = 0;
       }
       if (ok) resolved[i] = result;
     }
@@ -567,6 +587,11 @@ function initGoogleSettings() {
 async function initMap() {
   // 前の版の検索結果（間違った場所が入っていることがある）を消す
   try { localStorage.removeItem('touring-planner-geocode'); } catch (e) { /* 何もしない */ }
+
+  // 国の真ん中に決まってしまった検索結果が残っていたら消す
+  Object.keys(geocodeCache).forEach((k) => {
+    if (geocodeCache[k].some((c) => isWholeCountry(c.label))) delete geocodeCache[k];
+  });
 
   // APIキーの欄（設定ページ）
   const keyInput = document.getElementById('ors-key');

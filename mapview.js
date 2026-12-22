@@ -343,6 +343,10 @@ const MV = {
 // ----- Googleの地名検索とルート計算 -----
 
 // 地名の候補（Googleの Geocoding）。near を渡すと、そのまわりを優先して探す
+function isWholeCountry(label, types = []) {
+  return types.includes('country') || /^(日本|Japan)$/.test(String(label).trim());
+}
+
 function googleGeocode(query, near) {
   return new Promise((resolve, reject) => {
     const g = window.google.maps;
@@ -355,7 +359,9 @@ function googleGeocode(query, near) {
     }
     new g.Geocoder().geocode(request, (results, status) => {
       if (status === 'OK') {
-        resolve(results.slice(0, 5).map((r) => ({
+        // 見つからないと「日本」（国の真ん中）だけが返ることがあるので、除く
+        const found = results.filter((r) => !isWholeCountry(r.formatted_address, r.types));
+        resolve(found.slice(0, 5).map((r) => ({
           lat: r.geometry.location.lat(),
           lng: r.geometry.location.lng(),
           label: r.formatted_address,
