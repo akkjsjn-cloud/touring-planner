@@ -264,6 +264,7 @@ function renderSettings() {
 // 距離の出どころと走行時間の表示（地図で計算した日だけ）
 function routeInfo(day) {
   const parts = [];
+  if (day.planned) parts.push('📍 現在地から');
   if (day.kmSource === 'route') parts.push('距離：道のり');
   if (day.kmSource === 'estimate') parts.push('距離：直線からの概算');
   if (day.minutes) {
@@ -314,6 +315,10 @@ function renderDays() {
         </label>
       </div>
       <div id="hotel-${i}"></div>
+      <div class="buttons">
+        <button type="button" class="small" data-from-here="${i}">📍 現在地からルートを出す</button>
+        ${day.planned ? `<button type="button" class="small" data-restore="${i}">計画に戻す</button>` : ''}
+      </div>
       <div class="weather" id="weather-${i}">${weather}</div>
       <div class="cost" id="cost-${i}"></div>
       ${day.points ? `<div class="buttons"><button type="button" class="small" data-find-stay="${i}">この日の泊まる場所を探す</button></div>` : ''}
@@ -484,6 +489,7 @@ function initApp() {
     if (field === 'route') {
       day.geometry = null;
       day.points = null;
+      day.planned = null;
       day.kmSource = null;
       day.minutes = null;
       redrawMap();
@@ -504,7 +510,16 @@ function initApp() {
 
   // 日程カードのボタン（地図・削除・泊まる場所を探す）
   document.getElementById('days').addEventListener('click', (e) => {
-    const { showDay, findStay, delete: deleteIndex } = e.target.dataset;
+    const { showDay, findStay, fromHere, restore, delete: deleteIndex } = e.target.dataset;
+
+    if (fromHere !== undefined) {
+      routeFromHere(Number(fromHere));
+      return;
+    }
+    if (restore !== undefined) {
+      restorePlannedRoute(Number(restore));
+      return;
+    }
 
     if (showDay !== undefined) {
       if (typeof focusDay === 'function') focusDay(Number(showDay));

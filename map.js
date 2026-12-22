@@ -249,6 +249,99 @@ async function fetchOrsRoute(coords, avoidHighways, avoidFerries) {
 
 // ----- 計算のメイン -----
 
+// 1日分の道のりを計算して、日程に入れる。道のりを出せなかったときは概算にして、理由を返す
+async function calcDayRoute(day, points, useRoute) {
+  const coords = points.map((p) => p.pos);
+  let straight = 0;
+  for (let j = 1; j < coords.length; j++) straight += haversineKm(coords[j - 1], coords[j]);
+  day.points = points; // どの場所に決まったか（地図の確認用）
+
+  let error = null;
+  if (useRoute) {
+    try {
+      // 高速代を入れた日は高速も使う。それ以外は下道
+      const r = await fetchRoute(coords, num(day.toll) === 0);
+      // 直線距離の3倍以上の道のりは、どこかの地点がおかしい可能性が高い
+      if (r.km > Math.max(straight * 3, straight + 50)) {
+        throw new Error(`道のり${Math.round(r.km)}kmは直線距離${Math.round(straight)}kmに比べて長すぎます。地図で地点を確認してください`);
+      }
+      day.km = Math.round(r.km);
+      day.minutes = r.minutes;
+      day.geometry = { type: 'encoded', data: r.geometry };
+      day.kmSource = 'route';
+      return null;
+    } catch (err) {
+      // APIキーの問題なら全部止める。それ以外は、その日だけ概算にして続ける
+      if (/APIキー/.test(err.message)) throw err;
+      error = err.message;
+    }
+  }
+  day.km = Math.round(straight * ROAD_FACTOR);
+  day.minutes = null;
+  day.geometry = { type: 'line', data: coords };
+  day.kmSource = 'estimate';
+  return error;
+}
+
+// ----- 現在地からのルート -----
+// ボタンを押した日だけ、出発地を現在地に変えて計算する。計画のルートは day.planned に残しておく
+
+const ROUTE_FIELDS = ['km', 'minutes', 'geometry', 'points', 'kmSource'];
+
+async function routeFromHere(i) {
+  const day = state.days[i];
+  const before = Object.fromEntries(ROUTE_FIELDS.map((f) => [f, day[f] ?? null]));
+  const base = day.planned || before;
+  location.hash = '#map';
+  setStatus('現在地を調べています…');
+  try {
+    const here = await getPositionOnce();
+    let targets = base.points ? base.points.slice(1) : [];
+    if (!targets.length) {
+      // まだ計算していない日は、地名から場所を調べる
+      const names = buildDayPoints()[i];
+      let prev = here;
+      for (const name of names ? names.slice(1) : parsePoints(day.route)) {
+        const candidates = await geocodeCandidates(name);
+        if (!candidates.length) throw new Error(`「${name}」が見つかりませんでした`);
+        const best = pickNearest(candidates, prev);
+        prev = [best.lat, best.lng];
+        targets.push({ name, label: best.label, pos: prev });
+      }
+    }
+    if (!targets.length) throw new Error('この日のルート欄に行き先を入れてください');
+    if (!state.days.includes(day)) return; // 待っている間に日が削除された
+
+    setStatus('現在地からのルートを計算中…');
+    const points = [{ name: '現在地', label: '現在地', pos: here }, ...targets];
+    const error = await calcDayRoute(day, points, canCalcRoute());
+    day.planned = base;
+    finishDayRoute(day);
+    setStatus(`${state.days.indexOf(day) + 1}日目を現在地からのルートにしました（${day.km}km）。日程の「計画に戻す」で元に戻せます。${error ? `道のりを出せず概算です：${error}` : ''}`, Boolean(error));
+  } catch (e) {
+    Object.assign(day, before);
+    setStatus(e.message, true);
+  }
+}
+
+function restorePlannedRoute(i) {
+  const day = state.days[i];
+  if (!day.planned) return;
+  Object.assign(day, day.planned);
+  day.planned = null;
+  finishDayRoute(day);
+  setStatus(`${i + 1}日目を計画のルートに戻しました。`);
+}
+
+function finishDayRoute(day) {
+  save();
+  renderDays();
+  updateTotals();
+  drawRoutes(false);
+  const layer = dayLayers[state.days.indexOf(day)];
+  if (layer) MV.fitLayers([layer], 40);
+}
+
 async function calcAllRoutes() {
   const button = document.getElementById('calc-routes');
   button.disabled = true;
@@ -307,41 +400,10 @@ async function calcAllRoutes() {
     for (let i = 0; i < state.days.length; i++) {
       const points = resolved[i];
       if (!points) continue;
-      const coords = points.map((p) => p.pos);
-      const day = state.days[i];
-
-      let routed = false;
-      if (useRoute) {
-        setStatus(`ルートを計算中… ${i + 1}日目`);
-        try {
-          // 高速代を入れた日は高速も使う。それ以外は下道
-          const r = await fetchRoute(coords, num(day.toll) === 0);
-          // 直線距離の3倍以上の道のりは、どこかの地点がおかしい可能性が高い
-          let straight = 0;
-          for (let j = 1; j < coords.length; j++) straight += haversineKm(coords[j - 1], coords[j]);
-          if (r.km > Math.max(straight * 3, straight + 50)) {
-            throw new Error(`道のり${Math.round(r.km)}kmは直線距離${Math.round(straight)}kmに比べて長すぎます。地図で地点を確認してください`);
-          }
-          day.km = Math.round(r.km);
-          day.minutes = r.minutes;
-          day.geometry = { type: 'encoded', data: r.geometry };
-          day.kmSource = 'route';
-          routed = true;
-        } catch (err) {
-          // APIキーの問題なら全部止める。それ以外は、その日だけ概算にして続ける
-          if (/APIキー/.test(err.message)) throw err;
-          routeErrors.push(`${i + 1}日目（${err.message}）`);
-        }
-      }
-      if (!routed) {
-        let km = 0;
-        for (let j = 1; j < coords.length; j++) km += haversineKm(coords[j - 1], coords[j]);
-        day.km = Math.round(km * ROAD_FACTOR);
-        day.minutes = null;
-        day.geometry = { type: 'line', data: coords };
-        day.kmSource = 'estimate';
-      }
-      day.points = points; // どの場所に決まったか（地図の確認用）
+      if (useRoute) setStatus(`ルートを計算中… ${i + 1}日目`);
+      const error = await calcDayRoute(state.days[i], points, useRoute);
+      if (error) routeErrors.push(`${i + 1}日目（${error}）`);
+      state.days[i].planned = null; // 「現在地から」のルートは、計画のルートに戻る
       done++;
     }
 
@@ -456,6 +518,7 @@ function initGoogleSettings() {
         day.geometry = null;
         day.points = null;
         day.minutes = null;
+        day.planned = null;
       });
       Object.keys(geocodeCache).filter((k) => k.startsWith('g:')).forEach((k) => delete geocodeCache[k]);
       saveJson(GEOCODE_STORAGE, geocodeCache);
