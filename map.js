@@ -264,9 +264,23 @@ async function fetchOrsRoute(coords, avoidHighways, avoidFerries) {
 
 // ----- 計算のメイン -----
 
+// 経由地と、地図をなぞって決めた「通る点」（via）を、通る順番に並べる
+function flatCoords(points) {
+  return points.flatMap((p, k) => [p.pos, ...(k < points.length - 1 ? p.via || [] : [])]);
+}
+
+// 計算し直すときに、なぞって決めた点を引き継ぐ（前後の経由地が同じ区間だけ）
+function keepVias(before, points) {
+  return points.map((p, k) => {
+    const next = points[k + 1];
+    const old = next && (before || []).find((q, j) => q.via && before[j + 1] && q.name === p.name && before[j + 1].name === next.name);
+    return old ? { ...p, via: old.via } : p;
+  });
+}
+
 // 1日分の道のりを計算して、日程に入れる。道のりを出せなかったときは概算にして、理由を返す
 async function calcDayRoute(day, points, useRoute) {
-  const coords = points.map((p) => p.pos);
+  const coords = flatCoords(points);
   let straight = 0;
   for (let j = 1; j < coords.length; j++) straight += haversineKm(coords[j - 1], coords[j]);
   day.points = points; // どの場所に決まったか（地図の確認用）
@@ -424,7 +438,7 @@ async function calcAllRoutes() {
       const points = resolved[i];
       if (!points) continue;
       if (useRoute) setStatus(`ルートを計算中… ${i + 1}日目`);
-      const error = await calcDayRoute(state.days[i], points, useRoute);
+      const error = await calcDayRoute(state.days[i], keepVias((state.days[i].planned || state.days[i]).points, points), useRoute);
       if (error) routeErrors.push(`${i + 1}日目（${error}）`);
       state.days[i].planned = null; // 「現在地から」のルートは、計画のルートに戻る
       done++;

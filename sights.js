@@ -317,6 +317,7 @@ function renderSights() {
 function openSights(dayIndex = null) {
   if (!document.getElementById('review-panel').hidden) closeReview();
   closeSearch();
+  closeDraw();
   document.getElementById('sights-panel').hidden = false;
   document.body.classList.add('sighting');
   renderSights();
@@ -349,6 +350,16 @@ function bestInsertIndex(points, pos) {
   return best;
 }
 
+// 経由地を入れる。その区間になぞって決めた点（via）があれば、前と後ろに分ける
+function insertPoint(points, place) {
+  const flat = points.flatMap((p, k) => [{ pos: p.pos, k, n: 0 }, ...(k < points.length - 1 ? p.via || [] : []).map((pos, n) => ({ pos, k, n: n + 1 }))]);
+  const { k, n } = flat[bestInsertIndex(flat, place.pos) - 1];
+  const via = points[k].via || [];
+  const { via: _, ...rest } = points[k];
+  points[k] = n ? { ...rest, via: via.slice(0, n) } : rest;
+  points.splice(k + 1, 0, via.length > n ? { ...place, via: via.slice(n) } : place);
+}
+
 // 場所を1日のルートに入れて、計算し直す。入れる前の内容を返す（元に戻すとき用）
 async function addPlacesToDay(day, places) {
   if (day.planned) throw new Error(`${state.days.indexOf(day) + 1}日目は「現在地から」のルートになっています。日程の「計画に戻す」を押してから入れてください。`);
@@ -357,7 +368,7 @@ async function addPlacesToDay(day, places) {
   const before = Object.fromEntries([...ROUTE_FIELDS, 'route'].map((f) => [f, day[f] ?? null]));
   const points = [...day.points];
   places.forEach((p) => {
-    points.splice(bestInsertIndex(points, [p.lat, p.lng]), 0, { name: safeName(p.name), label: p.name, pos: [p.lat, p.lng] });
+    insertPoint(points, { name: safeName(p.name), label: p.name, pos: [p.lat, p.lng] });
   });
   // 前の日のゴールから出発する日は、ルート欄には出発地が書かれていないので、付けないままにする
   const names = points.map((q) => q.name);

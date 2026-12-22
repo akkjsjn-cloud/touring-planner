@@ -22,8 +22,9 @@ function packDays(days) {
     const google = MV.usingGoogle();
     const points = (day.points || []).map((p) => {
       const known = knownPlace(p.name);
-      if (known) return { name: p.name, pos: [known.lat, known.lng] };
-      return google ? null : { name: p.name, pos: p.pos };
+      const via = p.via ? { via: p.via } : {}; // 地図をなぞって決めた点
+      if (known) return { name: p.name, pos: [known.lat, known.lng], ...via };
+      return google ? null : { name: p.name, pos: p.pos, ...via };
     });
     if (points.length >= 2 && points.every(Boolean)) packed.points = points;
     if (day.kmSource === 'route' && google) {
@@ -46,15 +47,21 @@ function unpackDays(days) {
     day.kmSource = d.kmSource || null;
     day.minutes = d.minutes || null;
     if (d.points) {
-      day.points = d.points.map((p) => ({ name: p.name, label: p.name, pos: [...p.pos] }));
-      day.geometry = { type: 'line', data: d.points.map((p) => [...p.pos]) };
+      day.points = d.points.map((p) => ({ name: p.name, label: p.name, pos: [...p.pos], ...(p.via ? { via: p.via.map((v) => [...v]) } : {}) }));
+      day.geometry = { type: 'line', data: flatCoords(day.points) };
       d.points.forEach((p) => { if (!knownPlace(p.name)) rememberPlace(p.name, p.pos[0], p.pos[1]); });
     }
     return day;
   });
 }
 
-const routesOf = (days) => days.map((d) => `${d.route}/${d.stay}`).join('|');
+// 同じ日程かどうかを比べるための文字列
+function routesOf(days) {
+  return days.map((d) => {
+    const vias = (d.points || []).map((p) => p.via || 0);
+    return `${d.route}/${d.stay}${vias.some(Boolean) ? JSON.stringify(vias) : ''}`;
+  }).join('|');
+}
 
 // ----- 保存・使う・消す -----
 
@@ -337,7 +344,10 @@ function readLibrary(text) {
   const readDay = (d) => {
     const points = (Array.isArray(d.points) ? d.points : [])
       .filter((p) => p && str(p.name, 100) && Array.isArray(p.pos) && inRange(p.pos[0], p.pos[1]))
-      .map((p) => ({ name: str(p.name, 100), pos: [p.pos[0], p.pos[1]] }));
+      .map((p) => {
+        const via = (Array.isArray(p.via) ? p.via : []).filter((v) => Array.isArray(v) && inRange(v[0], v[1])).slice(0, DAY_MAX_COORDS).map((v) => [v[0], v[1]]);
+        return { name: str(p.name, 100), pos: [p.pos[0], p.pos[1]], ...(via.length ? { via } : {}) };
+      });
     return {
       route: str(d.route, 1000), km: num(d.km), stay: STAY_TYPES[d.stay] ? d.stay : 'キャンプ',
       stayPrice: d.stayPrice === '' || d.stayPrice == null ? '' : num(d.stayPrice), toll: num(d.toll), sight: num(d.sight),

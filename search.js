@@ -86,6 +86,7 @@ async function runPlaceSearch(query) {
   document.getElementById('poi-menu').hidden = true;
   if (!document.getElementById('review-panel').hidden) closeReview();
   closeSights();
+  closeDraw();
   showSearchPanel(`「${q}」を検索中…`);
   try {
     const results = await (MV.usingGoogle() ? searchGooglePlaces(q, center) : searchYahoo(q, center));

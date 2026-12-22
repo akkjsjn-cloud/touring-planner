@@ -152,7 +152,17 @@ async function startNav(dayIndex) {
     toast('先に地図の「地名から距離を計算」を押してください');
     return;
   }
-  await startNavTo(day.points ? day.points.slice(1) : [], num(day.toll) === 0);
+  await startNavTo(day.points ? navTargets(day.points) : [], num(day.toll) === 0);
+}
+
+// 案内する順番のリスト。地図をなぞって決めた点（shape）は、通るだけで「到着」とは言わない
+function navTargets(points) {
+  const farStart = lastFix && haversineKm([lastFix.lat, lastFix.lng], points[0].pos) > 5;
+  return points.flatMap((p, k) => [
+    ...(k > 0 ? [p] : []),
+    // 出発地から離れた所で始めたときは、最初の区間のなぞった点には戻らない
+    ...(k < points.length - 1 && !(k === 0 && farStart) ? p.via || [] : []).map((pos) => ({ name: '', pos, shape: true })),
+  ]);
 }
 
 // 現在地から targets を順番に回る案内を始める
@@ -171,6 +181,7 @@ async function startNavTo(targets, avoidHighways) {
   if (!document.getElementById('review-panel').hidden) closeReview();
   closeSearch();
   closeSights();
+  closeDraw();
   setStatus('現在地とルートを調べています…');
   try {
     const from = await getPositionOnce();
@@ -234,7 +245,12 @@ function shownDistance(m) {
 
 // 次に案内する場所（直進と出発は案内しない）
 function nextStep() {
-  return nav.route.steps.find((s) => MANEUVERS[s.type] && s.at > nav.along + 5);
+  return nav.route.steps.find((s) => {
+    if (!MANEUVERS[s.type] || s.at <= nav.along + 5) return false;
+    if (s.type !== 10 || s.goal) return true;
+    const via = currentVia(s.at);
+    return !(via && via.shape); // なぞった点では案内しない
+  });
 }
 
 function stepText(step) {
@@ -330,7 +346,9 @@ async function reroute(from, spoken) {
   if (spoken) speak('ルートを外れました。計算し直します。');
   document.getElementById('nav-text').textContent = 'ルートを計算し直しています…';
   try {
-    const targets = remainingTargets();
+    let targets = remainingTargets();
+    // 外れたときは、すぐ先のなぞった点には無理に戻らない
+    if (spoken && targets.length > 1 && targets[0].shape) targets = targets.slice(1);
     const route = await fetchNavRoute(from, targets, nav.avoidHighways);
     if (session !== navSession || !nav) return;
     Object.assign(nav, { targets, route, along: 0, offCount: 0 });
@@ -354,10 +372,16 @@ function skipVia() {
     return;
   }
   if (!lastFix) return;
-  const skipped = rest[0];
-  const k = nav.targets.indexOf(skipped);
-  nav.targets.splice(k, 1);
-  nav.route.vias.splice(k, 1);
+  const skipped = rest.find((t) => !t.shape);
+  if (skipped === rest[rest.length - 1]) {
+    toast('残っているのはゴールだけです');
+    return;
+  }
+  // 飛ばす経由地と、その手前のなぞった点を外す
+  const from = nav.targets.indexOf(rest[0]);
+  const count = nav.targets.indexOf(skipped) - from + 1;
+  nav.targets.splice(from, count);
+  nav.route.vias.splice(from, count);
   toast(`「${skipped.name}」を飛ばします`);
   reroute([lastFix.lat, lastFix.lng], false);
 }

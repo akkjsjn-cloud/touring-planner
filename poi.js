@@ -129,6 +129,7 @@ function usesPlaceSearch(categoryKey) {
 async function runPoiSearch(categoryKey) {
   if (!MV.ready) return;
   closeSights();
+  closeDraw();
   if (poiLayer) poiLayer.clear(); // 前の検索のアイコンを残さない
   if (usesPlaceSearch(categoryKey)) {
     setStatus('');
@@ -165,6 +166,7 @@ async function findStayForDay(i) {
   const goal = day.points[day.points.length - 1].pos;
   closeSearch();
   closeSights();
+  closeDraw();
   stayTargetDay = i;
   location.hash = '#map';
   MV.setView(goal, 12);

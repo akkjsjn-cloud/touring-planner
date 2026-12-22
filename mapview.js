@@ -150,6 +150,7 @@ function leafletProvider(containerId) {
     setView(pos, zoom) { map.setView(pos, zoom); },
     getCenter() { const c = map.getCenter(); return [c.lat, c.lng]; },
     getZoom() { return map.getZoom(); },
+    pixelToPos(x, y) { const p = map.containerPointToLatLng([x, y]); return [p.lat, p.lng]; },
     onClick(fn) { map.on('click', (e) => fn(e.latlng.lat, e.latlng.lng)); },
     onUserDrag(fn) { map.on('dragstart', fn); },
     onViewChange(fn) { map.on('moveend', fn); },
@@ -200,6 +201,7 @@ function googleProvider(containerId, settings) {
   });
   const info = new g.InfoWindow();
   const ll = ([lat, lng]) => ({ lat, lng });
+  let overlay = null; // なぞる機能で使う
 
   // ポップアップ（InfoWindow）を開く
   async function openPopup(opts, anchorOrPos) {
@@ -277,6 +279,20 @@ function googleProvider(containerId, settings) {
     },
     getCenter() { const c = map.getCenter(); return [c.lat(), c.lng()]; },
     getZoom() { return map.getZoom(); },
+    // 画面の位置から緯度・経度を出すには、地図に重ねた透明なレイヤー（OverlayView）が必要
+    prepareDraw() {
+      if (overlay) return;
+      overlay = new g.OverlayView();
+      overlay.onAdd = () => {};
+      overlay.draw = () => {};
+      overlay.onRemove = () => {};
+      overlay.setMap(map);
+    },
+    pixelToPos(x, y) {
+      const projection = overlay && overlay.getProjection();
+      const p = projection && projection.fromContainerPixelToLatLng(new g.Point(x, y));
+      return p ? [p.lat(), p.lng()] : null;
+    },
     onClick(fn) { map.addListener('click', (e) => fn(e.latLng.lat(), e.latLng.lng())); },
     onUserDrag(fn) { map.addListener('dragstart', fn); },
     onViewChange(fn) { map.addListener('idle', fn); },
@@ -332,6 +348,8 @@ const MV = {
   setView(pos, zoom) { this.provider.setView(pos, zoom); },
   getCenter() { return this.provider.getCenter(); },
   getZoom() { return this.provider.getZoom(); },
+  prepareDraw() { if (this.provider.prepareDraw) this.provider.prepareDraw(); },
+  pixelToPos(x, y) { return this.provider.pixelToPos(x, y); },
   onClick(fn) { this.provider.onClick(fn); },
   onUserDrag(fn) { this.provider.onUserDrag(fn); },
   onViewChange(fn) { this.provider.onViewChange(fn); },
@@ -438,7 +456,15 @@ function streetViewLink([lat, lng], name = '', label = '') {
 // Googleマップ（アプリがあればアプリ）で、その日のルートを開く
 function googleMapsUrl(points) {
   const fmt = (p) => (p.pos ? `${p.pos[0]},${p.pos[1]}` : p.name);
-  const via = points.slice(1, -1).slice(0, 9); // 経由地は9か所まで
+  // なぞって決めた点も渡す。経由地は9か所までなので、多いときはなぞった点から減らす
+  const all = points.flatMap((p, k) => [p, ...(k < points.length - 1 ? p.via || [] : []).map((pos) => ({ pos, shape: true }))]);
+  let via = all.slice(1, -1);
+  while (via.length > 9 && via.some((p) => p.shape)) {
+    const shapes = via.filter((p) => p.shape);
+    const drop = shapes[Math.floor(shapes.length / 2)];
+    via = via.filter((p) => p !== drop);
+  }
+  via = via.slice(0, 9);
   const params = new URLSearchParams({
     api: '1',
     origin: fmt(points[0]),

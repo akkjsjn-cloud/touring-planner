@@ -576,3 +576,14 @@ body.reviewing .map-overlay.bottom { display: none; } /* 振り返り中は計�
 .plan-card.mine { border-color: #16a34a; background: #f0fdf4; }
 .on-route { color: #16a34a; font-weight: bold; }
 button.small.go { background: #2563eb; }
+
+/* ===== なぞってルートを変える ===== */
+.draw-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 999; touch-action: none; cursor: crosshair; }
+.draw-canvas[hidden] { display: none; }
+.draw-canvas polyline { fill: none; stroke: #dc2626; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
+.via-dot { width: 14px; height: 14px; margin: 2px; border-radius: 50%; background: #f97316; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }
+button.small.seg.on { background: #2563eb; }
+button:disabled { opacity: 0.45; }
+body.drawing .map-overlay,
+body.drawing .map-tools,
+body.drawing .poi-menu { display: none; }
