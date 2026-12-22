@@ -269,12 +269,13 @@ button.link { background: none; color: #2563eb; padding: 2px 4px; font-weight: b
   position: absolute;
   right: 62px;
   top: 176px;
-  z-index: 1001;
+  z-index: 1010;
   display: flex;
   flex-direction: column;
   gap: 6px;
   background: #fff;
   padding: 10px;
+  max-width: 220px;
   border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }

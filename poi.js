@@ -4,24 +4,24 @@
 
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 
-// 周辺検索の種類。filters は Overpass の検索条件
+// 周辺検索の種類。word は Google／Yahoo! で探す言葉、filters は Overpass の検索条件
 const POI_CATEGORIES = {
   parking: {
-    label: '駐車場', icon: '🅿️',
+    label: '駐車場', icon: '🅿️', word: () => (state.settings.vehicleType === 'バイク' ? 'バイク駐車場' : '駐車場'),
     // バイクなら二輪用、車なら一般の駐車場
     filters: () => (state.settings.vehicleType === 'バイク'
       ? ['nwr["amenity"="motorcycle_parking"]', 'nwr["amenity"="parking"]["motorcycle"="yes"]']
       : ['nwr["amenity"="parking"]']),
   },
-  fuel: { label: 'ガソリンスタンド', icon: '⛽', filters: () => ['nwr["amenity"="fuel"]'] },
-  camp: { label: 'キャンプ場', icon: '⛺', filters: () => ['nwr["tourism"="camp_site"]'] },
+  fuel: { label: 'ガソリンスタンド', icon: '⛽', word: () => 'ガソリンスタンド', filters: () => ['nwr["amenity"="fuel"]'] },
+  camp: { label: 'キャンプ場', icon: '⛺', word: () => 'キャンプ場', filters: () => ['nwr["tourism"="camp_site"]'] },
   netcafe: {
-    label: 'ネカフェ', icon: '💻',
+    label: 'ネカフェ', icon: '💻', word: () => 'ネットカフェ',
     filters: () => ['nwr["amenity"="internet_cafe"]', 'nwr["name"~"快活CLUB|自遊空間|ネットカフェ|まんが喫茶|漫画喫茶|マンボー"]'],
   },
-  michinoeki: { label: '道の駅', icon: '🚏', filters: () => ['nwr["name"~"^道の駅"]'] },
+  michinoeki: { label: '道の駅', icon: '🚏', word: () => '道の駅', filters: () => ['nwr["name"~"^道の駅"]'] },
   sight: {
-    label: '観光地', icon: '📷',
+    label: '観光地', icon: '📷', word: () => '観光地',
     // Wikidataに載っている＝ある程度有名な場所だけ
     filters: () => ['nwr["tourism"~"attraction|viewpoint|museum"]["wikidata"]'],
   },
@@ -115,8 +115,28 @@ function searchRadius() {
   return 15000;
 }
 
+// 🔍ボタンの検索を Google／Yahoo! で行うか。
+// 次のときは OpenStreetMap で探す：
+// ・「スポットに追加できる検索」にチェックがある（Google／Yahoo! の結果は保存できないため）
+// ・Yahoo! の Client ID がまだ入っていない
+// ・Yahoo! で「観光地」（言葉で探すので、有名な場所だけに絞れないため）
+function usesPlaceSearch(categoryKey) {
+  if (document.getElementById('poi-osm').checked) return false;
+  if (MV.usingGoogle()) return true;
+  return Boolean(yahooAppId()) && categoryKey !== 'sight';
+}
+
 async function runPoiSearch(categoryKey) {
   if (!MV.ready) return;
+  if (poiLayer) poiLayer.clear(); // 前の検索のアイコンを残さない
+  if (usesPlaceSearch(categoryKey)) {
+    setStatus('');
+    const word = POI_CATEGORIES[categoryKey].word();
+    document.getElementById('place-query').value = word;
+    await runPlaceSearch(word);
+    return;
+  }
+  closeSearch();
   stayTargetDay = null;
   document.getElementById('poi-menu').hidden = true;
   const [lat, lng] = MV.getCenter();
@@ -142,6 +162,7 @@ async function findStayForDay(i) {
     return;
   }
   const goal = day.points[day.points.length - 1].pos;
+  closeSearch();
   stayTargetDay = i;
   location.hash = '#map';
   MV.setView(goal, 12);
@@ -522,12 +543,14 @@ function initPoi() {
   const menu = document.getElementById('poi-menu');
   menu.innerHTML = Object.entries(POI_CATEGORIES)
     .map(([key, c]) => `<button type="button" data-poi="${key}">${c.icon} ${c.label}</button>`).join('')
+    + '<label class="check"><input id="poi-osm" type="checkbox"> スポットに追加できる検索（OpenStreetMap）</label>'
     + '<button type="button" class="small" data-poi-clear="1">検索結果を消す</button>';
   document.getElementById('btn-search').addEventListener('click', () => { menu.hidden = !menu.hidden; });
   menu.addEventListener('click', (e) => {
     if (e.target.dataset.poi) runPoiSearch(e.target.dataset.poi);
     if (e.target.dataset.poiClear) {
       if (poiLayer) poiLayer.clear();
+      closeSearch();
       menu.hidden = true;
     }
   });
